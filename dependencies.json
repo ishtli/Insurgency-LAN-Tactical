@@ -1,0 +1,16 @@
+{
+  "sourcemod": {
+    "version": "1.11.0-git6970",
+    "url": "https://sm.alliedmods.net/smdrop/1.11/sourcemod-1.11.0-git6970-windows.zip",
+    "sha256": "DB0CE4DDB9E007B68CF6064AB1DF4B28456E84B7CB4325DF8FD5B9750F704591"
+  },
+  "metamod": {
+    "version": "1.12.0-git1231",
+    "url": "https://mms.alliedmods.net/mmsdrop/1.12/mmsource-1.12.0-git1231-windows.zip",
+    "sha256": "9EA0DF1022E49AF680A0ABFD037F91FFC331F6BDA113E161D2C460E3A76FCE32"
+  },
+  "steamcmd": {
+    "url": "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip",
+    "sha256": "7669B170DEE42DB8EE2273775ED7DFB2D173BDBA1B849F70D2C7B379290BCE13"
+  }
+}
