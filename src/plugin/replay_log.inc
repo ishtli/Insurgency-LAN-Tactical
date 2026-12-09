@@ -63,7 +63,7 @@ void ReplayOpen(){
     #if defined LOCAL_LAN_TESTING
     testing=1;
     #endif
-    char safe[256],fields[640];ReplayEscape(map,safe,sizeof(safe));FormatEx(fields,sizeof(fields),",\"build\":\"1.0.0\",\"map\":\"%s\",\"tick_interval\":%.6f,\"units_per_metre\":52.5,\"anonymous\":1,\"testing\":%d,\"shot_sampling\":\"latest_per_bot_round_robin\"",safe,GetTickInterval(),testing);ReplayRow("session_start",fields);ReplayConfig(true);ReplayEvent("recording_started");if(replayFile!=null)replayFile.Flush();LogMessage("REPLAY_STARTED file=%s",replayPath);
+    char safe[256],fields[640];ReplayEscape(map,safe,sizeof(safe));FormatEx(fields,sizeof(fields),",\"build\":\"1.0.1\",\"map\":\"%s\",\"tick_interval\":%.6f,\"units_per_metre\":52.5,\"anonymous\":1,\"testing\":%d,\"shot_sampling\":\"latest_per_bot_round_robin\"",safe,GetTickInterval(),testing);ReplayRow("session_start",fields);ReplayConfig(true);ReplayEvent("recording_started");if(replayFile!=null)replayFile.Flush();LogMessage("REPLAY_STARTED file=%s",replayPath);
 }
 public void ReplayModeChanged(ConVar cv,const char[] oldValue,const char[] newValue){if(replayOn.BoolValue)ReplayOpen();else ReplayClose("disabled");}
 void ReplayInit(){
@@ -94,7 +94,7 @@ void ReplayDeath(Event event){
     int victim=GetClientOfUserId(event.GetInt("userid")),attacker=GetClientOfUserId(event.GetInt("attacker"));if(!ReplayHuman(victim)&&!ReplayHuman(attacker))return;
     char weapon[64],safe[128],fields[384];event.GetString("weapon",weapon,sizeof(weapon));ReplayEscape(weapon,safe,sizeof(safe));FormatEx(fields,sizeof(fields),",\"userid\":%d,\"attacker\":%d,\"human_victim\":%d,\"life\":%d,\"weapon\":\"%s\",\"budget\":%d,\"used\":%d",event.GetInt("userid"),event.GetInt("attacker"),ReplayHuman(victim),victim>0?replayLife[victim]:0,safe,Budget(),victim>0?spent[victim]:0);ReplayRow("death",fields);
 }
-public void OnPlayerRunCmdPost(int client,int buttons,int impulse,const float vel[3],const float angles[3],int weapon,int subtype,int cmdnum,int tickcount,int seed,const int mouse[2]){if(replayFile!=null&&replayShots.BoolValue&&AiEnemy(client)){replayCommand[client]=angles;replayCommandAt[client]=GetGameTime();replayHasCommand[client]=true;}}
+public void OnPlayerRunCmdPost(int client,int buttons,int impulse,const float vel[3],const float angles[3],int weapon,int subtype,int cmdnum,int tickcount,int seed,const int mouse[2]){AiMovementPost(client,vel);if(replayFile!=null&&replayShots.BoolValue&&AiEnemy(client)){replayCommand[client]=angles;replayCommandAt[client]=GetGameTime();replayHasCommand[client]=true;}}
 float ReplayAngleError(const float a[3],const float b[3]){float x[3],y[3];x=a;y=b;NormalizeVector(x,x);NormalizeVector(y,y);float dot=GetVectorDotProduct(x,y);if(dot>1.0)dot=1.0;if(dot< -1.0)dot=-1.0;return RadToDeg(ArcCosine(dot));}
 public Action ReplayShot(const char[] name,const int[] players,int count,float delay){
     int bot=TE_ReadNum("m_iEntity");if(replayFile==null||!replayShots.BoolValue||!AiEnemy(bot)||!IsPlayerAlive(bot))return Plugin_Continue;

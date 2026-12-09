@@ -7,6 +7,7 @@ bool aiFovBounded;float aiFovOriginalBound;
 float aiCombatUntil[MAXPLAYERS+1];
 float aiNativeFocusUntil[MAXPLAYERS+1];
 int aiNativeFocusFrames;
+int aiBuddyLastMode[MAXPLAYERS+1];
 int aiProjectileTeam[2049],aiHeardEvents,aiFriendlyBlocked,aiCacheBlocked;
 bool aiQueued;
 int aiVotedTier=-1;
@@ -96,16 +97,32 @@ public Action AiStatus(int client,int args){
     float cap;aiNative[0].GetBounds(ConVarBound_Upper,cap);ReplyToCommand(client,"combat_fov_bound=%.1f sound_events=%d native_focus_frames=%d friendly_blocked=%d cache_blocked=%d",cap,aiHeardEvents,aiNativeFocusFrames,aiFriendlyBlocked,aiCacheBlocked);
     ReplyToCommand(client,"exact_hearing=%d team_reports=%d support_orders=%d support_plans=%d no_ammo=%d no_arc=%d ally_block=%d draw_cancel=%d",aiExactReports,aiTeamReports,aiSupportOrders,aiSupportPlans,aiThrowNoAmmo,aiThrowNoArc,aiThrowAllyBlocked,aiThrowDrawCancelled);
     ReplyToCommand(client,"active_counterclear=%d confirmed_throws=%d aborted_plans=%d corner_preaim=%d corner_frames=%d hearing_motion_throttle=none",aiCounterclear.BoolValue,aiThrowsConfirmed,aiThrowsAborted,aiCorner.BoolValue,aiCornerFrames);
+    ReplyToCommand(client,"buddy_tactics_tier=4 move_recoveries=%d grenade_rush=%d/%d/%d",aiMoveRecoveries,aiRushPlans,aiRushFrames,aiRushAborts);
     ReplyToCommand(client,"slice_plans=%d slice_completed=%d slice_aborted=%d",aiSlicePlans,aiSliceCompleted,aiSliceAborted);
     ReplyToCommand(client,"death_reports=%d flank_plans=%d flank_completed=%d",aiDeathReports,aiFlankPlans,aiFlankCompleted);
     char value[64];for(int i=0;i<sizeof(aiNames);i++){aiNative[i].GetString(value,sizeof(value));ReplyToCommand(client,"%s=%s",aiNames[i],value);}return Plugin_Handled;
 }
 
-void AiClientReset(int client){aiNativeFocusUntil[client]=0.0;aiCombatUntil[client]=0.0;AiTacticsReset(client);}
+void AiClientReset(int client){aiNativeFocusUntil[client]=0.0;aiCombatUntil[client]=0.0;aiBuddyLastMode[client]=-1;AiTacticsReset(client);}
 void AiMapReset(){AiPerceptionMapReset();aiGeometryPlanning=false;for(int i=0;i<sizeof(aiProjectileTeam);i++)aiProjectileTeam[i]=0;for(int i=1;i<=MaxClients;i++)AiClientReset(i);}
 public void OnClientPostAdminCheck(int client){AiClientReset(client);}
 public void OnEntityCreated(int entity,const char[] classname){AiEntityCreated(entity,classname);}
 bool AiEnemy(int client){return client>0&&client<=MaxClients&&IsClientInGame(client)&&IsFakeClient(client)&&GetClientTeam(client)==3;}
+bool AiBuddy(int client){return client>0&&client<=MaxClients&&IsClientInGame(client)&&IsFakeClient(client)&&GetClientTeam(client)==2&&buddySlot[client]>0;}
+bool AiCombatBot(int client){return AiEnemy(client)||AiBuddy(client);}
+int AiLevel(int bot){return AiBuddy(bot)?4:aiTier.IntValue;}
+bool AiOpponent(int bot,int target){return AiCombatBot(bot)&&target>0&&target<=MaxClients&&IsClientInGame(target)&&GetClientTeam(target)==(GetClientTeam(bot)==2?3:2);}
+// A nearby human's active primary/secondary means assault support. During a
+// tool, grenade or knife action, the same buddy switches to gun overwatch.
+int AiBuddyMode(int bot){
+    if(!AiBuddy(bot))return 0;float feet[3];GetClientAbsOrigin(bot,feet);int mode;bool humanAlive;
+    for(int player=1;player<=MaxClients;player++)if(Human(player)&&IsPlayerAlive(player)){
+        humanAlive=true;float owner[3];GetClientAbsOrigin(player,owner);if(GetVectorDistance(feet,owner)>1200.0)continue;
+        int held=GetEntPropEnt(player,Prop_Send,"m_hActiveWeapon");
+        bool gun=held>MaxClients&&IsValidEntity(held)&&(held==GetPlayerWeaponSlot(player,0)||held==GetPlayerWeaponSlot(player,1));
+        if(!gun)return 2;mode=1;
+    }return mode>0?mode:(humanAlive?3:0);
+}
 bool AiEnemySource(int entity,int depth=0){
     if(entity>0&&entity<=MaxClients)return AiEnemy(entity);if(entity<=MaxClients||!IsValidEntity(entity)||depth>3)return false;
     if(entity<sizeof(aiProjectileTeam)&&aiProjectileTeam[entity]==3)return true;
@@ -119,24 +136,25 @@ void AiEntityCreated(int entity,const char[] classname){
 }
 public void AiProjectileSpawned(int entity){if(entity>MaxClients&&entity<sizeof(aiProjectileTeam)&&AiEnemySource(entity))aiProjectileTeam[entity]=3;}
 bool AiPlayerDamage(int victim,int attacker,int inflictor){
-    float now=GetGameTime();if(AiEnemy(victim))aiCombatUntil[victim]=now+2.0;if(AiEnemy(attacker))aiCombatUntil[attacker]=now+2.0;
+    float now=GetGameTime();if(AiCombatBot(victim))aiCombatUntil[victim]=now+2.0;if(AiCombatBot(attacker))aiCombatUntil[attacker]=now+2.0;
     if(aiNoFriendly.BoolValue&&AiEnemy(victim)&&(AiEnemySource(attacker)||AiEnemySource(inflictor))){aiFriendlyBlocked++;return true;}return false;
 }
 public Action AiCacheDamage(int entity,int &attacker,int &inflictor,float &damage,int &type){if(aiProtectCache.BoolValue&&(AiEnemySource(attacker)||AiEnemySource(inflictor))){damage=0.0;aiCacheBlocked++;return Plugin_Handled;}return Plugin_Continue;}
 public bool AiSoundTrace(int entity,int mask,any ignored){return entity==0||entity>MaxClients;}
 void AiHearFootstep(int source,float volume){
-    if(!aiOn.BoolValue||aiTier.IntValue<4||!aiHearing.BoolValue||source<1||source>MaxClients||!IsClientInGame(source)||GetClientTeam(source)!=2||!IsPlayerAlive(source)||volume<=0.05)return;
-    float soundPos[3],exact[3],sourceEye[3];GetClientAbsOrigin(source,soundPos);exact=soundPos;GetClientEyePosition(source,sourceEye);exact[2]+=(sourceEye[2]-soundPos[2])*0.6;soundPos[2]+=32.0;int firstExact;
-    float tier=AiTacticsTier(aiTier.IntValue),elite=AiTacticsTier(aiTier.IntValue),range=AiFootstepRange(550.0+350.0*tier,elite,aiFootstepMetres.FloatValue,volume);
-    for(int bot=1;bot<=MaxClients;bot++)if(AiEnemy(bot)&&IsPlayerAlive(bot)){
+    if(!aiOn.BoolValue||!aiHearing.BoolValue||source<1||source>MaxClients||!IsClientInGame(source)||!IsPlayerAlive(source)||volume<=0.05)return;
+    float soundPos[3],exact[3],sourceEye[3];GetClientAbsOrigin(source,soundPos);exact=soundPos;GetClientEyePosition(source,sourceEye);exact[2]+=(sourceEye[2]-soundPos[2])*0.6;soundPos[2]+=32.0;int firstEnemy,firstBuddy;
+    for(int bot=1;bot<=MaxClients;bot++)if(AiCombatBot(bot)&&AiOpponent(bot,source)&&IsPlayerAlive(bot)&&AiLevel(bot)>=4){
+        float tier=AiTacticsTier(AiLevel(bot)),elite=tier,range=AiFootstepRange(550.0+350.0*tier,elite,aiFootstepMetres.FloatValue,volume);
         float eyes[3];GetClientEyePosition(bot,eyes);float distance=GetVectorDistance(eyes,soundPos);if(distance>range)continue;
         Handle trace=TR_TraceRayFilterEx(eyes,soundPos,MASK_SOLID,RayType_EndPoint,AiSoundTrace);bool blocked=TR_DidHit(trace);delete trace;
         if(blocked&&distance>range*AiSoundOcclusion(elite))continue;
         float heard[3];heard=soundPos;float uncertainty=blocked?90.0:20.0;heard[0]+=GetRandomFloat(-uncertainty,uncertainty);heard[1]+=GetRandomFloat(-uncertainty,uncertainty);aiHeardEvents++;
         float memory=AiMemoryDuration(1.5,elite,aiMemorySeconds.FloatValue);AiRememberContact(bot,heard,memory);AiNearHear(bot,heard,memory);
-        if(AiExactHearing(distance)){AiIntelGive(bot,exact,GetClientUserId(source));AiNearHear(bot,exact,memory);aiExactReports++;if(firstExact==0)firstExact=bot;}
+        if(AiExactHearing(distance)){AiIntelGive(bot,exact,GetClientUserId(source));AiNearHear(bot,exact,memory);aiExactReports++;if(AiEnemy(bot)&&firstEnemy==0)firstEnemy=bot;if(AiBuddy(bot)&&firstBuddy==0)firstBuddy=bot;}
     }
-    if(firstExact>0)AiShareReport(firstExact,GetClientUserId(source),exact);
+    if(firstEnemy>0)AiShareReport(firstEnemy,GetClientUserId(source),exact);
+    if(firstBuddy>0)AiShareReport(firstBuddy,GetClientUserId(source),exact);
 }
 public Action AiSound(int clients[MAXPLAYERS],int &numClients,char sample[PLATFORM_MAX_PATH],int &entity,int &channel,float &volume,int &level,int &pitch,int &flags,char entry[PLATFORM_MAX_PATH],int &seed){
     AiIntelSound(entity,sample,entry,volume,level);
@@ -144,15 +162,33 @@ public Action AiSound(int clients[MAXPLAYERS],int &numClients,char sample[PLATFO
 }
 float AiYawDelta(float target,float current){float delta=target-current;while(delta>180.0)delta-=360.0;while(delta< -180.0)delta+=360.0;return delta;}
 public Action OnPlayerRunCmd(int client,int &buttons,int &impulse,float velocity[3],float angles[3],int &weapon){
-    if(!AiEnemy(client)||!IsPlayerAlive(client))return Plugin_Continue;
-    if(!aiOn.BoolValue||aiTier.IntValue<4){AiSquadReset(client);if(aiSliceState[client]>0)AiSliceEnd(client,false);if(aiThrowState[client]!=0)return AiCancelThrow(client,buttons,weapon);return Plugin_Continue;}
-    if(aiTier.IntValue>=4&&AiBomber(client))return Plugin_Continue;
+    if(!AiCombatBot(client)||!IsPlayerAlive(client))return Plugin_Continue;
+    if(!aiOn.BoolValue||AiLevel(client)<4){AiSquadReset(client);if(aiSliceState[client]>0)AiSliceEnd(client,false);if(aiThrowState[client]!=0)return AiCancelThrow(client,buttons,weapon);return Plugin_Continue;}
+    if(AiBomber(client))return Plugin_Continue;
+    int buddyMode=AiBuddyMode(client);
+    if(AiBuddy(client)&&buddyMode!=aiBuddyLastMode[client]){LogMessage("AI_BUDDY_MODE bot=%d mode=%d tier=4",client,buddyMode);aiBuddyLastMode[client]=buddyMode;}
+    if(AiBuddy(client)&&(buddyMode==3||buddyMode==0)&&aiThrowState[client]>0)return AiCancelThrow(client,buttons,weapon);
+    if(AiBuddy(client)&&buddyMode==3)return Plugin_Continue; // far behind a living player: native sprint may catch up
+    if(AiBuddy(client)&&buddyMode==0)return AiNormalMove(client,buttons,velocity)?Plugin_Changed:Plugin_Continue;
+    if(GetGameTime()<aiMoveRecoverUntil[client]&&aiThrowState[client]==0){aiCoverState[client]=0;aiFlankCount[client]=0;aiFlankPending[client]=false;if(aiSliceState[client]>0)AiSliceEnd(client,false);return AiNormalMove(client,buttons,velocity)?Plugin_Changed:Plugin_Continue;}
     bool normalChanged=AiNormalMove(client,buttons,velocity);AiVisionProbe(client,angles);
-    float now=GetGameTime();bool focus=AiObserveNativeShot(client,buttons,angles);AiBenchmarkFrame(client);
+    float now=GetGameTime();bool focus=AiObserveNativeShot(client,buttons,angles);if(AiEnemy(client))AiBenchmarkFrame(client);
+    if(AiBuddy(client)&&buddyMode==2){
+        if(aiThrowState[client]>0)return AiCancelThrow(client,buttons,weapon);
+        if(aiSliceState[client]>0)AiSliceEnd(client,false);aiFlankCount[client]=0;aiFlankPending[client]=false;
+        int held=GetEntPropEnt(client,Prop_Send,"m_hActiveWeapon");
+        int primary=GetPlayerWeaponSlot(client,0),secondary=GetPlayerWeaponSlot(client,1);
+        bool drawGun=held!=primary&&held!=secondary;
+        if(drawGun){int gun=primary>MaxClients&&IsValidEntity(primary)?primary:secondary;if(gun>MaxClients&&IsValidEntity(gun))weapon=gun;else drawGun=false;}
+        if(AiCoverCommand(client,buttons,velocity,angles,weapon))return Plugin_Changed;
+        if(now<aiIntelUntil[client]){AiIntelAim(client,velocity,angles,buttons);velocity[0]=0.0;velocity[1]=0.0;buttons&=~(IN_SPEED|IN_RUN|IN_JUMP);return Plugin_Changed;}
+        return normalChanged||drawGun?Plugin_Changed:Plugin_Continue;
+    }
+    if(AiEnemy(client)&&AiRushCommand(client,buttons,velocity,angles)){if(aiSliceState[client]>0)AiSliceEnd(client,false);AiIntelAim(client,velocity,angles,buttons);return Plugin_Changed;}
     if(AiCoverCommand(client,buttons,velocity,angles,weapon)){if(aiSliceState[client]>0)AiSliceEnd(client,false);aiFlankCount[client]=0;aiFlankPending[client]=false;return Plugin_Changed;}
     if(aiThrowState[client]>0){if(aiThrowState[client]==1&&AiThrowMayCancel(client))return AiCancelThrow(client,buttons,weapon);if(AiGrenadeCommand(client,buttons,velocity,angles,weapon))return Plugin_Changed;}
     if(AiTeamSupportCommand(client,buttons,velocity,angles,weapon)){if(aiSliceState[client]>0)AiSliceEnd(client,false);return Plugin_Changed;}
-    if(aiTier.IntValue>=4&&AiNearClearCommand(client,buttons,velocity,angles,weapon)){if(aiSliceState[client]>0)AiSliceEnd(client,false);return Plugin_Changed;}
+    if(AiLevel(client)>=4&&AiNearClearCommand(client,buttons,velocity,angles,weapon)){if(aiSliceState[client]>0)AiSliceEnd(client,false);return Plugin_Changed;}
     if(AiCoverSteadyCommand(client,buttons,velocity,angles))return Plugin_Changed;
     if(AiNativePriority(aiThrowState[client],(buttons&IN_ATTACK)!=0,now<aiNativeFocusUntil[client])){
         if(aiSliceState[client]>0)AiSliceEnd(client,false);aiFlankCount[client]=0;aiFlankPending[client]=false;aiNativeFocusFrames++;if(AiEliteCommand(client,velocity,angles,buttons))return Plugin_Changed;if(focus&&!(buttons&IN_ATTACK)&&AiIntelTriggerOnNativeAim(client,buttons))return Plugin_Changed;return normalChanged?Plugin_Changed:Plugin_Continue;

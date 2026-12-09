@@ -7,7 +7,7 @@
 #include <sdktools>
 #include <sdkhooks>
 #define STAGES 16
-public Plugin myinfo={name="Local Tactical Assist",author="Local LAN project",description="Individual lives, attack restart, persistent status and unified 0-10 AI difficulty",version="1.0.0"};
+public Plugin myinfo={name="Local Tactical Assist",author="Local LAN project",description="Individual lives, attack restart, persistent status and unified 0-10 AI difficulty",version="1.0.1"};
 ConVar hudOn,healthOn,armorOn,enemiesOn,hudPosition,hudRefresh,feedbackOn,killText,killSound,stageOn,lives,bonus,retryLimit,respawnDelay,retryDelay,summaryOn,disableVictory,disableCA;
 ConVar voteOn,voteAuto,voteSeconds,voteCooldown,friendlyTarget;
 ConVar progressOn,carryLives,carryFixed,preround;
@@ -274,7 +274,7 @@ void SyncBuddies(bool force){
     pendingBuddySlot=slot;
     ServerCommand("ins_bot_add");ServerExecute();
 }
-public void ClaimBuddy(any userid){int client=GetClientOfUserId(userid);if(client==0||!IsClientInGame(client)||!IsFakeClient(client)||buddySlot[client]<1)return;if(GetClientTeam(client)!=2)ChangeClientTeam(client,2);LoadBuddyPositions(client);char key[32];PlayerIdentity(client,key,sizeof(key));int used;bool known=ledger.GetValue(key,used);if(known)spent[client]=used;if(!stageOn.BoolValue||!known||spent[client]<Budget()){if(!IsPlayerAlive(client))SDKCall(forceRespawn,client);seenSpawn[client]=IsPlayerAlive(client);if(seenSpawn[client]&&!recovering)ReturnToPosition(client);}LogMessage("FRIENDLY_ADDED unit=%d slot=%d team=%d alive=%d used=%d",client,buddySlot[client],GetClientTeam(client),IsPlayerAlive(client),spent[client]);}
+public void ClaimBuddy(any userid){int client=GetClientOfUserId(userid);if(client==0||!IsClientInGame(client)||!IsFakeClient(client)||buddySlot[client]<1)return;if(GetClientTeam(client)!=2)ChangeClientTeam(client,2);AiClientReset(client);LoadBuddyPositions(client);char key[32];PlayerIdentity(client,key,sizeof(key));int used;bool known=ledger.GetValue(key,used);if(known)spent[client]=used;if(!stageOn.BoolValue||!known||spent[client]<Budget()){if(!IsPlayerAlive(client))SDKCall(forceRespawn,client);seenSpawn[client]=IsPlayerAlive(client);if(seenSpawn[client]&&!recovering)ReturnToPosition(client);}LogMessage("FRIENDLY_ADDED unit=%d slot=%d team=%d alive=%d used=%d",client,buddySlot[client],GetClientTeam(client),IsPlayerAlive(client),spent[client]);}
 public Action SetFriendly(int args){char value[16];GetCmdArg(1,value,sizeof(value));int count=StringToInt(value);if(args!=1||count<0||count>3){PrintToServer("Usage: sm_tactical_set_friendly 0..3");return Plugin_Handled;}friendlyTarget.IntValue=count;SyncBuddies(true);PrintToServer("FRIENDLY target=%d actual=%d",friendlyTarget.IntValue,FriendlyBots());return Plugin_Handled;}
 public Action TestFixture(int args){for(int i=1;i<=MaxClients;i++)if(IsClientInGame(i)&&!IsFakeClient(i)){PrintToServer("Test fixture refused while humans are connected");return Plugin_Handled;}char value[8];GetCmdArg(1,value,sizeof(value));fixtureMode=StringToInt(value)!=0;
     #if defined LOCAL_LAN_TESTING

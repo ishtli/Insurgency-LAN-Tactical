@@ -22,7 +22,7 @@ if($ValidateOnly){
 $running=@(Get-CimInstance Win32_Process -Filter "Name='srcds.exe'"|Where-Object {$_.ExecutablePath -and [String]::Equals($_.ExecutablePath,(Join-Path $ServerRoot 'srcds.exe'),[StringComparison]::OrdinalIgnoreCase)})
 if($running.Count){throw 'This server is running. Exit its room before installation/update.'}
 if($Interactive){
-    Write-Host 'Insurgency LAN Tactical 1.00 - first-time server setup'
+    Write-Host 'Insurgency LAN Tactical 1.0.1 - first-time server setup'
     Write-Host "Server directory: $ServerRoot"
     Write-Host 'Downloads Valve dedicated-server files (several GB) plus official Metamod/SourceMod; Workshop content is installed separately through Steam.'
     if((Read-Host 'Continue? [y/N]') -notmatch '^[Yy]$'){return}

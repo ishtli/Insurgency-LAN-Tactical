@@ -6,7 +6,7 @@
 
 Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅助插件。以公开版 **35 Angry Bots** 为基础，提供 AI 难度、个人复活、阶段失败重试、状态显示和离线复盘。
 
-**1.00：10 档显示为 `impossible`。本次改名不提高该档强度。**
+**1.0.1：改善卡住后的寻路恢复；投掷物爆炸后敌军可短暂推进；友军 Bot 接入固定 4 档战术辅助。** 10 档名称仍为 `impossible`。
 
 支持游戏 Steam App **222880**，不是《Insurgency: Sandstorm》。项目优先验证单人本地体验，1–4 人合作是目标；跨电脑资源下载与所有地图的回滚仍需要更多实测。没有宣称取得或完整复刻某个私人服务器的配置。
 
@@ -25,9 +25,11 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 | 状态显示 | 常驻显示 HP、护甲等级、敌人数、剩余复活及目标进度；只提示击杀 |
 | 守点 | 敌方独占计时默认 180 秒；真人进入点内暂停；归零后失败重试 |
 | 局内投票 | AI 难度、数量、队友增删；房主可免投票冷却 |
+| 移动与协同 | 卡住约 1 秒后交还原生寻路 1.5 秒；敌人爆炸后最多两名知情队员尝试 1.5 秒推进，路径受阻即停止 |
+| 友军 Bot | 固定使用 4 档战术控制；玩家持主副武器时可用库存投掷物反清；玩家使用其他物品时持枪掩护；落后于玩家约 1200 游戏单位时可用原生冲刺追赶 |
 | 复盘 | 每张地图独立 JSONL；退出房间后自动生成文本与 JSON 摘要 |
 
-增强 AI 包含听觉、记忆、共享情报、预瞄、投掷、切角、局部侧路和掩体辅助。部分开启的听觉和共享功能会提供精确位置快照；这些是玩法辅助机制。投掷、绕行、重生位置等仍受原生导航和地图实体限制。
+增强 AI 包含听觉、记忆、共享情报、预瞄、投掷、切角、局部侧路和掩体辅助。友军与敌军各自共享本阵营情报，投掷前仍检查库存、弹道和己方安全。友军固定 4 档指本插件的逐 Bot 战术和射击控制；游戏原生 AI cvar 仍为全局设置。部分开启的听觉和共享功能会提供精确位置快照；这些是玩法辅助机制。投掷、绕行、重生位置等仍受原生导航和地图实体限制。
 
 ### 下载与第一次安装
 
@@ -75,7 +77,7 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 .\scripts\build.ps1 -SelfTest
 # 使用已有 SDK：
 .\scripts\build.ps1 -SourceModScripting 'C:\SDK\sourcemod\scripting' -SelfTest
-.\scripts\package.ps1 -Version 1.00
+.\scripts\package.ps1 -Version 1.0.1
 ```
 
 输出在 `dist/`：完整 Windows ZIP 与 `SHA256SUMS.txt`。只上传这些公开成品；不要上传自己的 `presets/`、`server-path.txt`、实战日志、服务端目录、RCON 配置或游戏资源。源码授权文件与对应 SourcePawn 源码随包提供。
@@ -92,7 +94,7 @@ CI 执行 Windows 构建、自测与干净打包。数学、模拟与界面自�
 
 ## English
 
-**Insurgency LAN Tactical 1.00** is a Windows launcher and SourceMod gameplay helper for **Insurgency (2014), Steam App 222880**. It builds on the public 35 Angry Bots Workshop package. This is not a Sandstorm mod or an exact reproduction of a private server.
+**Insurgency LAN Tactical 1.0.1** is a Windows launcher and SourceMod gameplay helper for **Insurgency (2014), Steam App 222880**. It builds on the public 35 Angry Bots Workshop package. This is not a Sandstorm mod or an exact reproduction of a private server.
 
 The project prioritizes locally tested single-player co-op. A 1–4 player LAN workflow is intended, but multi-client resource distribution and every map's restart/spawn behavior are not fully validated.
 
@@ -104,9 +106,11 @@ The project prioritizes locally tested single-player co-op. A 1–4 player LAN w
 - Failed attacks and defenses restart the attack on that objective, add the configured allowance and refill personal quotas. Attack-to-defense preserves remaining lives.
 - Persistent HP, armor tier, enemy count, lives and objective status; kill confirmation only.
 - Enemy-exclusive defense timer, votes, friendly-bot management and safer fallback spawn locations.
+- Brief native navigation recovery for blocked bots; up to two informed enemies may push for 1.5 seconds after their grenade detonates, stopping on blocked routes or incoming fire.
+- Friendly bots use fixed level-4 per-bot tactical control. They may counterclear with carried grenades while a nearby player holds a primary or secondary, and cover with guns while that player uses another item. Native sprint is allowed to catch up beyond roughly 1,200 game units.
 - Local JSONL logs and offline review summaries, with throttled shot samples and no automatic uploads.
 
-AI helpers include hearing, remembered/shared contacts, pre-aim, grenades, corner checks, local flanking and cover. Some enabled hearing/sharing mechanisms grant exact position snapshots. Navigation and native map behavior still limit results.
+AI helpers include hearing, remembered/shared contacts, pre-aim, grenades, corner checks, local flanking and cover. Friendly and enemy reports stay within their own teams. Fixed level 4 applies to this plugin's per-bot control; the game's native AI cvars remain global. Some enabled hearing/sharing mechanisms grant exact position snapshots. Navigation and native map behavior still limit results.
 
 ### Installation
 
@@ -139,7 +143,7 @@ On Windows with .NET Framework 4.x and PowerShell:
 
 ```powershell
 .\scripts\build.ps1 -SelfTest
-.\scripts\package.ps1 -Version 1.00
+.\scripts\package.ps1 -Version 1.0.1
 ```
 
 The build downloads a pinned official SourceMod SDK when no local scripting path is provided. `dist/` contains the complete Windows ZIP and SHA-256 checksum. The release omits personal profiles, server paths, logs, credentials and game/Workshop assets.

@@ -1,4 +1,4 @@
-﻿#include "ai_flank_geometry.inc"
+#include "ai_flank_geometry.inc"
 ConVar aiDeathOn,aiFlankOn,aiDeathRadius;
 float aiDeathPos[MAXPLAYERS+1][3],aiDeathUntil[MAXPLAYERS+1],aiDeathBearing[MAXPLAYERS+1],aiLaneBlocked[MAXPLAYERS+1];
 float aiFlankPoints[MAXPLAYERS+1][AI_FLANK_POINTS][3],aiFlankUntil[MAXPLAYERS+1],aiFlankProgress[MAXPLAYERS+1],aiFlankDistance[MAXPLAYERS+1];
@@ -8,11 +8,11 @@ void AiSquadInit(){aiDeathOn=CreateConVar("sm_tactical_ai_death_notice","1");aiF
 void AiSquadReset(int bot){aiDeathUntil[bot]=0.0;aiLaneBlocked[bot]=0.0;aiFlankCount[bot]=0;aiFlankPending[bot]=false;}
 bool AiFlankWalk(int bot,const float from[3],float target[3]){return AiSliceWalk(bot,from,target);}
 void AiDeathNotice(int victim,int attacker){
-    if(!aiOn.BoolValue||aiTier.IntValue<4||!aiTce.BoolValue||!aiDeathOn.BoolValue||!AiEnemy(victim)||!Human(attacker)||GetClientTeam(attacker)!=2)return;
+    if(!aiOn.BoolValue||AiLevel(victim)<4||!aiTce.BoolValue||!aiDeathOn.BoolValue||!AiCombatBot(victim)||!AiOpponent(victim,attacker))return;
     // The sole attacker-position read is at the death event. Immediately reduce
     // it to a direction per nearby recipient; retain no player handle or range.
     float fallen[3],shotAtDeath[3];GetClientAbsOrigin(victim,fallen);GetClientEyePosition(attacker,shotAtDeath);float now=GetGameTime();int assigned;
-    for(int bot=1;bot<=MaxClients;bot++)if(bot!=victim&&AiEnemy(bot)&&IsPlayerAlive(bot)){
+    for(int bot=1;bot<=MaxClients;bot++)if(bot!=victim&&AiCombatBot(bot)&&GetClientTeam(bot)==GetClientTeam(victim)&&IsPlayerAlive(bot)){
         float feet[3],eyes[3];GetClientAbsOrigin(bot,feet);if(GetVectorDistance(feet,fallen)>aiDeathRadius.FloatValue)continue;GetClientEyePosition(bot,eyes);
         float direction[3];MakeVectorFromPoints(eyes,shotAtDeath,direction);NormalizeVector(direction,direction);float bearing=RadToDeg(ArcTangent2(direction[1],direction[0]));
         aiDeathPos[bot]=fallen;aiDeathUntil[bot]=now+12.0;aiDeathBearing[bot]=bearing;aiLaneBlocked[bot]=0.0;aiDeathReports++;
@@ -43,7 +43,7 @@ bool AiSquadCommand(int bot,float velocity[3],float angles[3],int buttons){
         if(distance<12.0){aiFlankStep[bot]++;if(aiFlankStep[bot]>=aiFlankCount[bot]){aiFlankCount[bot]=0;aiFlankCompleted++;return false;}aiFlankDistance[bot]=99999.0;aiFlankProgress[bot]=now;velocity[0]=0.0;velocity[1]=0.0;return true;}
         if(distance+2.0<aiFlankDistance[bot]){aiFlankDistance[bot]=distance;aiFlankProgress[bot]=now;}
         if(now>aiFlankUntil[bot]||now-aiFlankProgress[bot]>1.0){aiFlankCount[bot]=0;return false;}
-        float speed=120.0+30.0*AiTacticsTier(aiTier.IntValue);float next[3];next=feet;float stride=speed*GetTickInterval()*2.0;if(stride>distance)stride=distance;next[0]+=dx/distance*stride;next[1]+=dy/distance*stride;
+        float speed=120.0+30.0*AiTacticsTier(AiLevel(bot));float next[3];next=feet;float stride=speed*GetTickInterval()*2.0;if(stride>distance)stride=distance;next[0]+=dx/distance*stride;next[1]+=dy/distance*stride;
         if(!AiFlankWalk(bot,feet,next)){aiFlankCount[bot]=0;return false;}AiSliceWishLocal(angles[1],dx/distance*speed,dy/distance*speed,velocity[0],velocity[1]);return true;
     }
     // A teammate's death creates a short-lived danger lane. Avoid marching

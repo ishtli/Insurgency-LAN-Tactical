@@ -1,4 +1,4 @@
-﻿#include "ai_cover_geometry.inc"
+#include "ai_cover_geometry.inc"
 ConVar aiCoverOn,aiCoverRadius,aiCoverHold;
 // 0 native, 1 moving to cover, 2 guarded, 3 brief peek, 4 evasive step.
 int aiCoverState[MAXPLAYERS+1];bool aiCoverDuck[MAXPLAYERS+1];
@@ -7,30 +7,30 @@ float aiCoverUntil[MAXPLAYERS+1],aiCoverPressure[MAXPLAYERS+1],aiCoverHoldUntil[
 float aiCoverBadPos[MAXPLAYERS+1][3],aiCoverBadUntil[MAXPLAYERS+1];
 int aiCoverPlans,aiCoverEvades,aiCoverArrived,aiCoverPeeks,aiCoverAborts,aiCoverShotAlerts,aiCoverHitAlerts;
 void AiCoverInit(){aiCoverOn=CreateConVar("sm_tactical_ai_defensive_cover","1","Enhanced 4-10: cover/evasion before stationary gunfights");aiCoverRadius=CreateConVar("sm_tactical_ai_cover_radius","224","Local cover search radius, Source units",0,true,96.0,true,320.0);aiCoverHold=CreateConVar("sm_tactical_ai_cover_hold","1.2","Minimum guarded pause before a brief peek; suppression extends it",0,true,0.6,true,3.0);}
-bool AiCoverEnabled(){return aiOn.BoolValue&&aiTce.BoolValue&&aiTier.IntValue>=4&&aiCoverOn.BoolValue;}
+bool AiCoverEnabled(int bot){return aiOn.BoolValue&&aiTce.BoolValue&&AiLevel(bot)>=4&&aiCoverOn.BoolValue;}
 void AiCoverReset(int bot){aiCoverState[bot]=0;aiCoverUntil[bot]=0.0;aiCoverPressure[bot]=0.0;aiCoverNext[bot]=0.0;aiCoverBadUntil[bot]=0.0;}
 void AiCoverReport(int bot,const float threat[3],bool pressure){
-    if(!AiCoverEnabled()||AiBomber(bot))return;float now=GetGameTime();
+    if(!AiCoverEnabled(bot)||AiBomber(bot))return;float now=GetGameTime();
     if(now>=aiCoverUntil[bot]){GetClientAbsOrigin(bot,aiCoverAnchor[bot]);aiCoverNext[bot]=0.0;}
     aiCoverThreat[bot]=threat;aiCoverUntil[bot]=now+AiMemoryDuration(3.0,1.0,aiMemorySeconds.FloatValue);
     if(pressure){aiCoverPressure[bot]=now+0.9;if(aiCoverState[bot]==3){aiCoverState[bot]=1;aiCoverStateAt[bot]=now;aiCoverProgress[bot]=now;aiCoverDistance[bot]=99999.0;}}
 }
 void AiCoverHit(int bot,int attacker,int type){
-    if(AiEnemy(bot)&&Unit(attacker)&&(type&DMG_BULLET))aiLastDirectHit[bot]=GetGameTime();
-    if(!AiCoverEnabled()||!AiEnemy(bot)||!Unit(attacker)||!(type&DMG_BULLET))return;
+    if(AiCombatBot(bot)&&AiOpponent(bot,attacker)&&(type&DMG_BULLET))aiLastDirectHit[bot]=GetGameTime();
+    if(!AiCoverEnabled(bot)||!AiCombatBot(bot)||!AiOpponent(bot,attacker)||!(type&DMG_BULLET))return;
     float source[3];GetClientEyePosition(attacker,source);AiCoverReport(bot,source,true);GetClientAbsOrigin(bot,aiCoverBadPos[bot]);aiCoverBadUntil[bot]=GetGameTime()+3.0;aiCoverState[bot]=0;aiCoverNext[bot]=0.0;aiCoverHitAlerts++;
 }
 void AiCoverShot(int shooter){
-    if(!AiCoverEnabled()||!Unit(shooter)||!IsPlayerAlive(shooter))return;
+    if(!(AiCombatBot(shooter)||Human(shooter))||!IsPlayerAlive(shooter))return;
     float source[3],angles[3],heading[3],end[3];GetClientEyePosition(shooter,source);GetClientEyeAngles(shooter,angles);GetAngleVectors(angles,heading,NULL_VECTOR,NULL_VECTOR);ScaleVector(heading,8192.0);AddVectors(source,heading,end);
     // A central firing-ray estimate, clipped to the map. It is not an exact
     // pellet trajectory or a sound-only claim that every listener is targeted.
     Handle trace=TR_TraceRayFilterEx(source,end,MASK_SHOT,RayType_EndPoint,AiSoundTrace);if(TR_DidHit(trace))TR_GetEndPosition(end,trace);delete trace;
-    for(int bot=1;bot<=MaxClients;bot++)if(AiEnemy(bot)&&IsPlayerAlive(bot)){float feet[3],body[3],eyes[3];GetClientAbsOrigin(bot,feet);GetClientEyePosition(bot,eyes);body=feet;body[2]+=(eyes[2]-feet[2])*0.6;bool closeImpact=aiCoverState[bot]>0&&GetVectorDistance(end,body)<96.0;if(AiCoverRayNear(source,end,body,72.0)||closeImpact){AiCoverReport(bot,source,true);aiCoverShotAlerts++;}}
+    for(int bot=1;bot<=MaxClients;bot++)if(AiCombatBot(bot)&&AiCoverEnabled(bot)&&AiOpponent(bot,shooter)&&IsPlayerAlive(bot)){float feet[3],body[3],eyes[3];GetClientAbsOrigin(bot,feet);GetClientEyePosition(bot,eyes);body=feet;body[2]+=(eyes[2]-feet[2])*0.6;bool closeImpact=aiCoverState[bot]>0&&GetVectorDistance(end,body)<96.0;if(AiCoverRayNear(source,end,body,72.0)||closeImpact){AiCoverReport(bot,source,true);aiCoverShotAlerts++;}}
 }
 bool AiCoverReserved(int bot,const float point[3]){
     if(GetGameTime()<aiCoverBadUntil[bot]&&AiCoverRange(point,aiCoverBadPos[bot])<48.0)return true;
-    for(int other=1;other<=MaxClients;other++)if(other!=bot&&AiEnemy(other)&&IsPlayerAlive(other)&&aiCoverState[other]>0&&AiCoverRange(point,aiCoverHome[other])<48.0)return true;return false;
+    for(int other=1;other<=MaxClients;other++)if(other!=bot&&AiCombatBot(other)&&GetClientTeam(other)==GetClientTeam(bot)&&IsPlayerAlive(other)&&aiCoverState[other]>0&&AiCoverRange(point,aiCoverHome[other])<48.0)return true;return false;
 }
 bool AiCoverWalk(int bot,const float start[3],float goal[3]){return AiSliceWalk(bot,start,goal);}
 bool AiCoverStanceBlocked(int bot,const float feet[3],const float threat[3],bool duck){
@@ -59,7 +59,7 @@ bool AiCoverChoosePeek(int bot,const float feet[3]){
     return false;
 }
 bool AiCoverCommand(int bot,int &buttons,float velocity[3],float angles[3],int &weapon){
-    float now=GetGameTime();if(!AiCoverEnabled()||AiBomber(bot)){aiCoverState[bot]=0;return false;}
+    float now=GetGameTime();if(!AiCoverEnabled(bot)||AiBomber(bot)){aiCoverState[bot]=0;return false;}
     if(aiThrowState[bot]==1&&AiThrowMayCancel(bot)){AiCancelThrow(bot,buttons,weapon);return true;}if(aiThrowState[bot]!=0)return false;
     if((GetEntityFlags(bot)&FL_ONGROUND)==0||GetEntityMoveType(bot)!=MOVETYPE_WALK){aiCoverState[bot]=0;return false;}
     float feet[3],eyes[3];GetClientAbsOrigin(bot,feet);GetClientEyePosition(bot,eyes);if(eyes[2]-feet[2]<30.0)return false;
@@ -92,12 +92,12 @@ bool AiCoverCommand(int bot,int &buttons,float velocity[3],float angles[3],int &
     AiIntelAim(bot,velocity,angles,buttons);buttons&=~IN_ATTACK;velocity[0]=0.0;velocity[1]=0.0;
     return true;
 }
-bool AiCoverBenchSuppressed(int bot){return AiCoverEnabled()&&(aiCoverState[bot]==1||aiCoverState[bot]==2||aiCoverState[bot]==4);}
+bool AiCoverBenchSuppressed(int bot){return AiCoverEnabled(bot)&&(aiCoverState[bot]==1||aiCoverState[bot]==2||aiCoverState[bot]==4);}
 void AiCoverMovingFire(int bot,int &buttons,float velocity[3],float angles[3]){
     float wx,wy;AiSliceWishWorld(angles[1],velocity[0],velocity[1],wx,wy);float still[3];int nativeFire=buttons&IN_ATTACK;buttons&=~IN_ATTACK;if(!AiIntelAim(bot,still,angles,buttons))buttons|=nativeFire;AiSliceWishLocal(angles[1],wx,wy,velocity[0],velocity[1]);
 }
 bool AiCoverSteadyCommand(int bot,int &buttons,float velocity[3],float angles[3]){
-    if(!AiCoverEnabled()||AiBomber(bot)||aiThrowState[bot]!=0||!AiIntelEnabled()||GetGameTime()>=aiIntelUntil[bot]||GetGameTime()-aiIntelReportAt[bot]>0.35)return false;
+    if(!AiCoverEnabled(bot)||AiBomber(bot)||aiThrowState[bot]!=0||!AiIntelEnabled()||GetGameTime()>=aiIntelUntil[bot]||GetGameTime()-aiIntelReportAt[bot]>0.35)return false;
     float eyes[3];GetClientEyePosition(bot,eyes);if(GetVectorDistance(eyes,aiIntelPos[bot])<787.5)return false;
     buttons&=~(IN_ATTACK|IN_SPEED|IN_RUN|IN_JUMP);AiIntelAim(bot,velocity,angles,buttons);velocity[0]=0.0;velocity[1]=0.0;return true;
 }

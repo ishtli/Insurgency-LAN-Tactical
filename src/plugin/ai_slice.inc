@@ -1,4 +1,4 @@
-﻿#include "ai_slice_geometry.inc"
+#include "ai_slice_geometry.inc"
 // No hostile-entity lookup: nearby wall silhouettes determine the peek arc.
 // Native navigation resumes on completion, combat, crowding, unsafe ground,
 // moving doors, ladder/jump/prone transitions, or lack of physical progress.
@@ -41,7 +41,7 @@ bool AiSliceWalk(int bot,const float from[3],float target[3]){
     Handle body=TR_TraceHullFilterEx(start,end,mins,maxs,MASK_PLAYERSOLID,AiSliceBodyTrace,bot);bool clear=!TR_DidHit(body)&&!TR_StartSolid(body)&&!TR_AllSolid(body);delete body;if(clear)target[2]=floorPos[2];return clear;
 }
 bool AiCornerCommand(int bot,float velocity[3],float angles[3],int buttons){
-    float now=GetGameTime(),tier=AiTacticsTier(aiTier.IntValue);
+    float now=GetGameTime(),tier=AiTacticsTier(AiLevel(bot));
     bool usable=aiTce.BoolValue&&aiCorner.BoolValue&&(GetEntityFlags(bot)&FL_ONGROUND)!=0&&GetEntityMoveType(bot)==MOVETYPE_WALK&&!(buttons&(IN_ATTACK|IN_ATTACK2|IN_RELOAD|IN_JUMP))&&now>=aiCombatUntil[bot];
     if(!usable){if(aiSliceState[bot]>0)AiSliceEnd(bot,false);return false;}
     float feet[3],eyes[3];GetClientAbsOrigin(bot,feet);GetClientEyePosition(bot,eyes);if(eyes[2]-feet[2]<42.0){if(aiSliceState[bot]>0)AiSliceEnd(bot,false);return false;}
