@@ -1,9 +1,19 @@
 // Isolated, headless tests only. No real clients accepted; never in production.
+void AiBuddyQaRequests(){
+    if(!buddyNativeReady)return;
+    for(int bot=1;bot<=MaxClients;bot++)if(AiBuddy(bot)&&!Human(bot)&&IsPlayerAlive(bot)){
+        Address nextbot=view_as<Address>(SDKCall(buddyNextBotCall,bot)),loco=view_as<Address>(SDKCall(buddyLocomotionCall,nextbot));
+        int count=LoadFromAddress(loco+view_as<Address>(0x4928),NumberType_Int32);Address list=view_as<Address>(LoadFromAddress(loco+view_as<Address>(0x491c),NumberType_Int32));
+        PrintToServer("QA_REQUESTS bot=%d count=%d",bot,count);if(count<0||count>128||list==Address_Null)continue;
+        for(int i=0;i<count;i++){Address row=list+view_as<Address>(36*i);float pos[3];for(int n=0;n<3;n++)pos[n]=view_as<float>(LoadFromAddress(row+view_as<Address>(4*n),NumberType_Int32));PrintToServer("QA_REQUEST index=%d goal=%.1f %.1f %.1f active=%d done=%d priority=%d type=%d expires=%.2f",i,pos[0],pos[1],pos[2],LoadFromAddress(row+view_as<Address>(12),NumberType_Int8),LoadFromAddress(row+view_as<Address>(13),NumberType_Int8),LoadFromAddress(row+view_as<Address>(28),NumberType_Int32),LoadFromAddress(row+view_as<Address>(24),NumberType_Int32),view_as<float>(LoadFromAddress(row+view_as<Address>(20),NumberType_Int32))-GetGameTime());}
+    }
+}
 float buddyQaUntil,buddyQaStarted,buddyQaSampleAt,buddyQaPoints[3][3],buddyQaInitial[MAXPLAYERS+1][3];
 int buddyQaStep,buddyQaSamples,buddyQaMoving,buddyQaFar,buddyQaCrouched,buddyQaProne;bool buddyQaCorner;
 int buddyQaUsers[MAXPLAYERS+1];bool buddyQaInterrupted;
 bool buddyQaStall;int buddyQaBackoffBase;
 int buddyQaThrowBot,buddyQaThrowBase,buddyQaWarnBase;float buddyQaThrowUntil;
+bool buddyQaElevated;int buddyQaExpected;char buddyQaScenario[24];
 float buddyQaLastPos[MAXPLAYERS+1][3],buddyQaTravel[MAXPLAYERS+1];
 bool AiBuddyQaInput(int client,int &buttons,float velocity[3],float angles[3]){
     if(GetGameTime()<buddyQaThrowUntil&&client!=buddyQaThrowBot){buttons=0;velocity[0]=0.0;velocity[1]=0.0;return true;}
@@ -25,22 +35,27 @@ bool AiBuddyQaInput(int client,int &buttons,float velocity[3],float angles[3]){
     return false;
 }
 public Action AiBuddyQaEnd(Handle timer){
-    if(buddyQaUntil==0.0)return Plugin_Stop;buddyQaUntil=0.0;int failed;
+    if(buddyQaUntil==0.0)return Plugin_Stop;buddyQaUntil=0.0;int failed,observed;float leaderPos[3];GetClientAbsOrigin(buddyQaLeader,leaderPos);
     AiQaCheck(!buddyQaInterrupted&&buddyQaStep==3,"same scripted leader physically completed both route legs",failed);
     for(int bot=1;bot<=MaxClients;bot++)if(AiBuddy(bot)&&bot!=buddyQaLeader&&IsPlayerAlive(bot)){
+        observed++;
         float pos[3],distance;GetClientAbsOrigin(bot,pos);AiBuddyOwner(bot,distance);float moved=GetVectorDistance(pos,buddyQaInitial[bot]);
         PrintToServer("AI_QA_BUDDY actor=%d distance=%.1f travelled=%.1f cursor=%d",bot,distance,moved,buddyRouteCursor[bot]);
         LogMessage("AI_QA_BUDDY_ACTOR actor=%d distance=%.1f displacement=%.1f cumulative=%.1f cursor=%d same_actor=%d",bot,distance,moved,buddyQaTravel[bot],buddyRouteCursor[bot],GetClientUserId(bot)==buddyQaUsers[bot]);
         AiQaCheck(GetClientUserId(bot)==buddyQaUsers[bot]&&distance<600.0&&buddyQaTravel[bot]>300.0,"same follower physically travelled and caught the leader",failed);
+        if(buddyQaElevated)AiQaCheck(FloatAbs(pos[2]-leaderPos[2])<48.0,"follower reached the leader's elevation",failed);
     }
+    AiQaCheck(observed==buddyQaExpected&&observed>0,"all expected followers stayed alive and in the fixture",failed);
     AiQaCheck(buddyQaProne==0,"follow route never used prone",failed);
     if(buddyQaStall)AiQaCheck(buddyBackoffs>buddyQaBackoffBase,"injected physical stall caused bounded backoff",failed);
     PrintToServer("AI_QA_BUDDY_RESULT failed=%d corner=%d samples=%d moving=%d far=%d crouched=%d prone=%d",failed,buddyQaCorner,buddyQaSamples,buddyQaMoving,buddyQaFar,buddyQaCrouched,buddyQaProne);
-    LogMessage("AI_QA_BUDDY_RESULT failed=%d corner=%d samples=%d moving=%d far=%d crouched=%d prone=%d",failed,buddyQaCorner,buddyQaSamples,buddyQaMoving,buddyQaFar,buddyQaCrouched,buddyQaProne);
+    LogMessage("AI_QA_BUDDY_RESULT scenario=%s failed=%d corner=%d samples=%d moving=%d far=%d crouched=%d prone=%d",buddyQaScenario,failed,buddyQaCorner,buddyQaSamples,buddyQaMoving,buddyQaFar,buddyQaCrouched,buddyQaProne);
     return Plugin_Stop;
 }
 void AiBuddyQaStart(bool stall=false){
     if(FindConVar("hostport").IntValue!=27046)return;
+    if(buddyQaUntil>GetGameTime()||GameRules_GetProp("m_iGameState")!=4){PrintToServer("AI_QA_BUDDY requires running round and no overlapping test");return;}
+    buddyQaElevated=false;buddyQaExpected=0;strcopy(buddyQaScenario,sizeof(buddyQaScenario),stall?"corner_stall":"corner");
     int leader;for(int i=1;i<=MaxClients;i++)if(Human(i)&&IsFakeClient(i)&&IsPlayerAlive(i))leader=i;
     if(leader==0){PrintToServer("AI_QA_BUDDY requires the isolated friendly fixture");return;}
     buddyQaLeader=leader;float start[3],pivot[3],end[3],original[3];GetClientAbsOrigin(leader,original);bool found;
@@ -70,6 +85,7 @@ void AiBuddyQaStart(bool stall=false){
     float zero[3];TeleportEntity(leader,start,NULL_VECTOR,zero);
     buddyQaInterrupted=false;
     for(int i=1;i<=MaxClients;i++)if(AiCombatBot(i)){AiClientReset(i);SetEntityHealth(i,10000);if(AiBuddy(i)&&i!=leader){
+        buddyQaExpected++;
         float candidate[3],safe[3];candidate=start;candidate[0]+=(pivot[0]-start[0])*float(buddySlot[i])*0.18;candidate[1]+=(pivot[1]-start[1])*float(buddySlot[i])*0.18;
         aiGeometryPlanning=true;bool supported=AiBuddyPath(i,start,candidate);aiGeometryPlanning=false;
         if(!supported||!SafePosition(candidate,i,safe)){PrintToServer("AI_QA_BUDDY fixture placement rejected actor=%d",i);return;}TeleportEntity(i,safe,NULL_VECTOR,zero);
@@ -78,9 +94,25 @@ void AiBuddyQaStart(bool stall=false){
     buddyQaStall=stall;buddyQaBackoffBase=buddyBackoffs;
     aiTier.IntValue=7;AiApply();PrintToServer("AI_QA_BUDDY_START corner=%d leader=%d first=%.0f %.0f second=%.0f %.0f",buddyQaCorner,leader,pivot[0],pivot[1],end[0],end[1]);CreateTimer(18.0,AiBuddyQaEnd,_,TIMER_FLAG_NO_MAPCHANGE);
 }
+void AiBuddyQaRegroup(bool elevated){
+    if(FindConVar("hostport").IntValue!=27046||buddyQaUntil>GetGameTime()||GameRules_GetProp("m_iGameState")!=4)return;
+    char map[64];GetCurrentMap(map,sizeof(map));if(!StrEqual(map,"contact_coop"))return;
+    int leader;for(int i=1;i<=MaxClients;i++)if(Human(i)&&IsFakeClient(i)&&IsPlayerAlive(i))leader=i;if(leader==0)return;
+    buddyQaLeader=leader;buddyQaElevated=elevated;buddyQaExpected=0;buddyQaInterrupted=false;buddyQaStall=false;buddyQaCorner=false;
+    strcopy(buddyQaScenario,sizeof(buddyQaScenario),elevated?"stairs":"distant_respawn");
+    float target[3],zero[3],face[3];target[0]=elevated?-1158.0:-2174.0;target[1]=elevated?2357.0:3778.0;target[2]=elevated?202.0:2.0;face[1]=180.0;
+    TeleportEntity(leader,target,face,zero);AiClientReset(leader);
+    for(int i=1;i<=MaxClients;i++)if(AiBuddy(i)&&i!=leader&&IsPlayerAlive(i)){
+        AiClientReset(i);float pos[3];pos[0]=-1513.0;pos[1]=2848.0+float(buddyQaExpected)*90.0;pos[2]=2.0;
+        TeleportEntity(i,pos,NULL_VECTOR,zero);buddyQaExpected++;
+    }
+    for(int i=1;i<=MaxClients;i++)if(AiBuddy(i)){GetClientAbsOrigin(i,buddyQaInitial[i]);buddyQaUsers[i]=GetClientUserId(i);buddyQaLastPos[i]=buddyQaInitial[i];buddyQaTravel[i]=0.0;}
+    buddyQaStarted=GetGameTime();buddyQaUntil=buddyQaStarted+25.0;buddyQaStep=3;buddyQaSampleAt=0.0;buddyQaSamples=0;buddyQaMoving=0;buddyQaFar=0;buddyQaCrouched=0;buddyQaProne=0;
+    PrintToServer("AI_QA_BUDDY_REGROUP scenario=%s",buddyQaScenario);CreateTimer(25.0,AiBuddyQaEnd,_,TIMER_FLAG_NO_MAPCHANGE);
+}
 bool AiBuddyQaPost(int bot,int &buttons,float velocity[3]){
     float elapsed=GetGameTime()-buddyQaStarted;
-    if(buddyQaUntil<=0.0||!buddyQaStall||!AiBuddy(bot)||bot==buddyQaLeader||elapsed<3.0||elapsed>4.8)return false;
+    if(buddyQaUntil<=0.0||!buddyQaStall||!AiBuddy(bot)||bot==buddyQaLeader||elapsed<3.0||elapsed>6.5)return false;
     velocity[0]=0.0;velocity[1]=0.0;buttons&=~(IN_FORWARD|IN_BACK|IN_MOVELEFT|IN_MOVERIGHT|IN_SPEED|IN_RUN);return true;
 }
 void AiBuddyQaContracts(){

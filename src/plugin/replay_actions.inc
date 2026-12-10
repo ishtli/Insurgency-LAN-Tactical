@@ -26,6 +26,7 @@ void ReplayActors(){
         Format(fields,sizeof(fields),"%s,\"stance\":%d,\"desired_stance\":%d",fields,AiStance(client),AiStance(client,true));
         if(AiBuddy(client)&&!human){float distance;int owner=AiBuddyOwner(client,distance);Format(fields,sizeof(fields),"%s,\"buddy_owner\":%d,\"buddy_distance_m\":%.2f,\"buddy_rank\":%d,\"buddy_sector\":%.1f,\"buddy_regroup\":%d,\"buddy_route_cursor\":%d,\"buddy_route_valid\":%d",fields,ReplayUser(owner),distance/52.5,AiBuddyRank(client),owner>0?AiBuddySector(client,owner):0.0,buddyRegrouping[client],buddyRouteCursor[client],buddyRouteValid[client]);}
         if(AiBuddy(client)&&!human)Format(fields,sizeof(fields),"%s,\"buddy_backoff\":%d,\"buddy_route_variant\":%d,\"buddy_goal_x\":%.1f,\"buddy_goal_y\":%.1f",fields,now<buddyBackoffUntil[client],buddyRouteVariant[client],buddyRouteGoal[client][0],buddyRouteGoal[client][1]);
+        if(AiBuddy(client)&&!human)Format(fields,sizeof(fields),"%s,\"buddy_native_ready\":%d,\"buddy_native_active\":%d,\"buddy_native_order_age\":%.2f",fields,buddyNativeReady,buddyNativeActive[client],buddyNativeSent[client]>0.0?now-buddyNativeSent[client]:-1.0);
         ReplayRow("actor_state",fields);
     }
 }

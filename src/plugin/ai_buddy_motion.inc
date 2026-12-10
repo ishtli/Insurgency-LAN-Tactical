@@ -8,6 +8,7 @@ float buddyRouteNext[MAXPLAYERS+1],buddyRouteGoal[MAXPLAYERS+1][3],buddyMovingUn
 bool buddyRouteValid[MAXPLAYERS+1],buddyRegrouping[MAXPLAYERS+1];
 int buddyRoutePlans,buddyRouteBlocked,buddyMovingFire,buddyRearFrames;
 #include "ai_buddy_corridor.inc"
+#include "ai_buddy_native.inc"
 
 bool AiBuddyLeader(int client){
     #if defined LOCAL_LAN_TESTING
@@ -45,7 +46,8 @@ void AiBuddyFormation(int bot,int owner,float target[3],float &gap,bool &lane){
     int rank=AiBuddyRank(bot);float side=rank==1?-145.0:rank==2?145.0:0.0,back=rank>=3?290.0:195.0;
     target=leader;target[0]-=fx*back+fy*side;target[1]-=fy*back-fx*side;
     if(distance<145.0){float dx=feet[0]-leader[0],dy=feet[1]-leader[1],away=SquareRoot(dx*dx+dy*dy);if(away<1.0){dx=-fx;dy=-fy;away=1.0;}target=feet;target[0]+=dx/away*145.0;target[1]+=dy/away*145.0;}
-    gap=AiCoverRange(feet,target);
+    // Floors matter: a guard directly below the formation has not arrived.
+    gap=GetVectorDistance(feet,target);
 }
 bool AiBuddyRoute(int bot,int owner,const float feet[3],const float formation[3],float goal[3]){
     int serial=buddyTrailSerial[owner],oldest=serial-BUDDY_TRAIL+1;if(oldest<1)oldest=1;
@@ -71,6 +73,7 @@ bool AiBuddyRoute(int bot,int owner,const float feet[3],const float formation[3]
     buddyRouteBlocked++;return false;
 }
 bool AiBuddyFollow(int bot,int &buttons,float velocity[3],float angles[3],bool onlyLane=false){
+    if(buddyNativeReady)return AiBuddyNativeFollow(bot,buttons,velocity,angles,onlyLane);
     float distance;int owner=AiBuddyOwner(bot,distance);if(owner==0)return false;
     if((GetEntityFlags(bot)&FL_ONGROUND)==0||GetEntityMoveType(bot)!=MOVETYPE_WALK)return false;
     float feet[3],formation[3],gap;bool lane;GetClientAbsOrigin(bot,feet);AiBuddyFormation(bot,owner,formation,gap,lane);

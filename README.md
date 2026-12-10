@@ -2,7 +2,7 @@
 
 [中文说明](#中文说明) · [English](#english) · [下载 / Releases](https://github.com/ishtli/Insurgency-LAN-Tactical/releases)
 
-1.0.3：[本版变化](docs/RELEASE_NOTES_1.0.3.md) · [AI 难度设计](docs/AI_BALANCE.md) · [实际验证与限制](docs/VALIDATION_1.0.3.md)
+1.0.4：[本版变化](docs/RELEASE_NOTES_1.0.4.md) · [AI 难度设计](docs/AI_BALANCE.md) · [实际验证与限制](docs/VALIDATION_1.0.4.md)
 
 ## 中文说明
 
@@ -23,7 +23,9 @@
 
 Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅助插件。以公开版 **35 Angry Bots** 为基础，提供 AI 难度、个人复活、阶段失败重试、状态显示和离线复盘。
 
-**1.0.3：原 4 档枪法与反应移到新 7 档，降低新 4–6 档射击强度；重做队友跟随、分区掩护、避让与投掷预警。** 设置页按功能滚动排列，保留依赖状态与来源链接；首页可开启完整游玩记录。默认预设为 `TacticalRehearsal-Main`。
+**1.0.4：玩家拾取装备时保留已装备主、副武器，正常拾取投掷物；队友跟随接入原生导航。延续 1.0.3 的难度分档。** 设置页按功能滚动排列，保留依赖状态与来源链接；首页可开启完整游玩记录。默认预设为 `TacticalRehearsal-Main`。
+
+**截至本版本，友军 AI 尚未完成，跟随与掩护仍在改进中。**
 
 支持游戏 Steam App **222880**，不是《Insurgency: Sandstorm》。项目优先验证单人本地体验，1–4 人合作是目标；跨电脑资源下载与所有地图的回滚仍需要更多实测。没有宣称取得或完整复刻某个私人服务器的配置。
 
@@ -40,8 +42,9 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 | 状态显示 | 常驻显示 HP、护甲等级、敌人数、剩余复活及目标进度；只提示击杀 |
 | 守点 | 敌方独占计时默认 180 秒；真人进入点内暂停；归零后失败重试 |
 | 局内投票 | AI 难度、数量、队友增删；房主可免投票冷却 |
-| 移动与协同 | 敌军保留有地面和碰撞检查的脱困、爆炸后短时推进；友军在玩家路线附近自行选位、绕障碍，卡住时退回安全位置重规划。真实接敌时持枪掩护，不主动侧绕突击 |
-| 友军 Bot | 跟随与掩护优先，分配侧面与后方射界；移动时持枪接敌，玩家持投掷物等道具时掩护来敌方向。路线有自由度，提前避让，窄路缩队让行，不扩大碰撞体。投掷前语音加文字提醒，至少等 0.8 秒才允许拉环 |
+| 移动与协同 | 敌军保留有地面和碰撞检查的脱困、爆炸后短时推进；友军用原生导航追随玩家附近的位置，保留卡住后的有限回退。真实接敌时持枪掩护，不主动侧绕突击 |
+| 玩家拾取 | 保留现有主、副武器，按原生规则补充投掷物；配装菜单确认仍允许换装 |
+| 友军 Bot（未完成） | 跟随与掩护优先，分配侧面与后方射界；移动时持枪接敌，玩家持投掷物等道具时掩护来敌方向。路线有自由度，提前避让，窄路缩队让行，不扩大碰撞体。投掷前语音加文字提醒，至少等 0.8 秒才允许拉环 |
 | 复盘 | 首页勾选记录；保存真人与 Bot 状态、接敌决策、投掷出手和爆炸、实际受击及射击抽样；日志页一键导出同局各分段和摘要 ZIP |
 
 增强 AI 包含听觉、记忆、共享情报、预瞄、投掷、切角、局部侧路和掩体辅助。目视和直视威胁须通过实际射线、烟雾、闪光检查；声音和共享情报保留位置快照，不持续读取躲藏者坐标。未拉环的 Bot 被直视时可切枪；已拉环的投掷保持对视角和武器的控制直至出手。敌方同时准备投掷最多两人，其余持枪或排队；出手即释放名额，等待不消耗投掷冷却。
@@ -95,7 +98,7 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 .\scripts\build.ps1 -SelfTest
 # 使用已有 SDK：
 .\scripts\build.ps1 -SourceModScripting 'C:\SDK\sourcemod\scripting' -SelfTest
-.\scripts\package.ps1 -Version 1.0.3
+.\scripts\package.ps1 -Version 1.0.4
 ```
 
 输出在 `dist/`：完整 Windows ZIP 与 `SHA256SUMS.txt`。只上传这些公开成品；不要上传自己的 `presets/`、`server-path.txt`、实战日志、服务端目录、RCON 配置或游戏资源。源码授权文件与对应 SourcePawn 源码随包提供。
@@ -127,7 +130,7 @@ The ZIP does not redistribute game or Workshop assets. This project has no separ
 
 ### Project and features
 
-**Insurgency LAN Tactical 1.0.3** is a Windows launcher and SourceMod gameplay helper for **Insurgency (2014), Steam App 222880**. It builds on the public 35 Angry Bots Workshop package. This is not a Sandstorm mod or an exact reproduction of a private server.
+**Insurgency LAN Tactical 1.0.4** is a Windows launcher and SourceMod gameplay helper for **Insurgency (2014), Steam App 222880**. It builds on the public 35 Angry Bots Workshop package. This is not a Sandstorm mod or an exact reproduction of a private server.
 
 The project prioritizes locally tested single-player co-op. A 1–4 player LAN workflow is intended, but multi-client resource distribution and every map's restart/spawn behavior are not fully validated.
 
@@ -143,7 +146,9 @@ The project prioritizes locally tested single-player co-op. A 1–4 player LAN w
 
 Friendly and enemy reports stay within their teams. Sight and direct-aim detection honor physical obstruction, smoke and flash; shared positions are snapshots. Unprimed throws can switch to self-defense; primed throws keep command ownership through release. Enemy preparation is queued with two slots, released at actual throw, preserving gun cover without consuming cooldown while waiting.
 
-Friendly per-bot shooting follows the grade mapping above; native cvars remain global. Buy plans are clipped to the player's 25-point budget before native purchase, then per-client totals are normalized; enhanced enemy supply defaults to 32. Isolated-server inventory checks found two flashes/two frags and 25 supply for friends. Enemy capacity varies by role/carrier. Human players can edit their kits. Follow feel, audible warnings and complex multi-map engagements still require human checks; see the 1.0.3 validation record.
+**Friendly AI remains unfinished; following and cover are still under development.** Ground-loot protection preserves a human player’s current firearms while native grenade pickup remains available. Friendly following uses engine navigation toward formation positions.
+
+Friendly per-bot shooting follows the grade mapping above; native cvars remain global. Buy plans are clipped to the player's 25-point budget before native purchase, then per-client totals are normalized; enhanced enemy supply defaults to 32. Isolated-server inventory checks found two flashes/two frags and 25 supply for friends. Enemy capacity varies by role/carrier. Human players can edit their kits. Follow feel, audible warnings and complex multi-map engagements still require human checks; see the 1.0.4 validation record.
 
 The settings tab shows required dependency status/source links on the left and functional sections in one scrollable right pane. Required modules stay enabled; hidden AI knobs are normalized on profile load. Only one enhanced-enemy supply control is exposed.
 
@@ -181,7 +186,7 @@ On Windows with .NET Framework 4.x and PowerShell:
 
 ```powershell
 .\scripts\build.ps1 -SelfTest
-.\scripts\package.ps1 -Version 1.0.3
+.\scripts\package.ps1 -Version 1.0.4
 ```
 
 The build downloads a pinned official SourceMod SDK when no local scripting path is provided. `dist/` contains the complete Windows ZIP and SHA-256 checksum. The release omits personal profiles, server paths, logs, credentials and game/Workshop assets.

@@ -30,6 +30,7 @@ char aiSaved[sizeof(aiNames)][64];
 #include "ai_buddy.inc"
 #include "ai_posture.inc"
 void AiInit(){
+    AiBuddyNativeInit();
     aiOn=CreateConVar("sm_tactical_ai","0","Bounded AI perception and response presets",0,true,0.0,true,1.0);
     aiTier=CreateConVar("sm_tactical_ai_preset","6","Unified difficulty: original AB 0-3; enhanced 4-10",0,true,0.0,true,10.0);aiTier.SetBounds(ConVarBound_Lower,true,0.0);aiTier.SetBounds(ConVarBound_Upper,true,10.0);
     aiLayer=CreateConVar("sm_tactical_ai_layer","0");aiOriginalTheater=CreateConVar("sm_tactical_ai_original_theater","");aiBaseSupply=CreateConVar("sm_tactical_ai_supply_base","18");aiEnhancedSupply=CreateConVar("sm_tactical_ai_supply_enhanced","32");aiPlayerSupply=CreateConVar("sm_tactical_ai_supply_player","25");

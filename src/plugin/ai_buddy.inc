@@ -22,6 +22,7 @@ public Action AiBuddySupplyLater(Handle timer,any userid){
 }
 
 void AiBuddyReset(int client){
+    AiBuddyNativeReset(client);
     AiBuddyRouteReset(client);buddyWarningRef[client]=INVALID_ENT_REFERENCE;buddyWarningDelivered[client]=false;
     buddySightNext[client]=0.0;buddySprintUntil[client]=0.0;buddyWarnAt[client]=-100.0;
     buddyKnownUserid[client]=0;buddyKnownUntil[client]=0.0;buddyKnownKind[client]=0;buddyOwnerUser[client]=0;

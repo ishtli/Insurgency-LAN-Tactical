@@ -40,7 +40,7 @@ public sealed class LanForm : Form {
         install=gameInstall;content=scanned;dataDir=storage??Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"presets");ProfileStore.MigrateReadableNames(dataDir);
         profile=initialProfile==null?SessionProfile.CreateMain(true):initialProfile.Clone();
         string mainPreset=Path.Combine(dataDir,ProfileStore.FileName(SessionProfile.MainName));if(File.Exists(mainPreset))profile=ProfileStore.Load(mainPreset);
-        Text="Insurgency LAN Tactical 1.0.3 · 叛乱局域网战术版 · AI 0–10";ClientSize=new Size(1000,810);
+        Text="Insurgency LAN Tactical 1.0.4 · 叛乱局域网战术版 · AI 0–10";ClientSize=new Size(1000,810);
         FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
         Font=new Font("Microsoft YaHei UI",9.5F);ForeColor=Ink;BackColor=Color.FromArgb(244,247,246);
         AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);

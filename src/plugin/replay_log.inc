@@ -65,7 +65,7 @@ void ReplayOpen(bool continuation=false){
     #if defined LOCAL_LAN_TESTING
     testing=1;
     #endif
-    char safe[256],fields[640];ReplayEscape(map,safe,sizeof(safe));FormatEx(fields,sizeof(fields),",\"build\":\"1.0.2\",\"session\":\"%s\",\"part\":%d,\"continuation\":%d,\"actor_interval\":1,\"bot_interval\":2,\"map\":\"%s\",\"tick_interval\":%.6f,\"units_per_metre\":52.5,\"anonymous\":1,\"testing\":%d,\"shot_sampling\":\"latest_per_bot_round_robin\"",replaySession,replayPart,continuation,safe,GetTickInterval(),testing);ReplayRow("session_start",fields);ReplayConfig(true);ReplayEvent("recording_started");if(replayFile!=null)replayFile.Flush();LogMessage("REPLAY_STARTED file=%s",replayPath);
+    char safe[256],fields[640];ReplayEscape(map,safe,sizeof(safe));FormatEx(fields,sizeof(fields),",\"build\":\"%s\",\"session\":\"%s\",\"part\":%d,\"continuation\":%d,\"actor_interval\":1,\"bot_interval\":2,\"map\":\"%s\",\"tick_interval\":%.6f,\"units_per_metre\":52.5,\"anonymous\":1,\"testing\":%d,\"shot_sampling\":\"latest_per_bot_round_robin\"",TACTICAL_VERSION,replaySession,replayPart,continuation,safe,GetTickInterval(),testing);ReplayRow("session_start",fields);ReplayConfig(true);ReplayEvent("recording_started");if(replayFile!=null)replayFile.Flush();LogMessage("REPLAY_STARTED file=%s",replayPath);
 }
 public void ReplayModeChanged(ConVar cv,const char[] oldValue,const char[] newValue){if(replayOn.BoolValue)ReplayOpen();else ReplayClose("disabled");}
 void ReplayInit(){

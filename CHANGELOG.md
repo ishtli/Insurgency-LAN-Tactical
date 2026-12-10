@@ -1,5 +1,15 @@
 # 更新记录 / Changelog
 
+## 1.0.4 / v1.0.4
+
+- 保留玩家拾取地上投掷物时不替换现有主、副武器的行为；正常配装确认仍可换装。
+- 友军接入原生导航移动请求，保留射界、掩护、软避让与有限回退；不把玩家设成敌人。
+- **截至本版本，友军 AI 尚未完成，跟随与掩护仍在改进中。**
+- 补充导航和拾取复盘事件，统一日志版本标识。敌方难度、个人预设和显示设置沿用上一版。
+- [本版说明](docs/RELEASE_NOTES_1.0.4.md) · [验证记录](docs/VALIDATION_1.0.4.md)
+
+English: preserve human firearms during ground looting while retaining native grenade pickup; use native navigation for friendly following, extend replay diagnostics and preserve difficulty tuning. **Friendly AI remains unfinished.**
+
 ## 1.0.3 / v1.0.3
 
 - 原 4 档射击移到新 7 档，降低 4–6 的枪法与反应，10 保持原值；战术分档保留。

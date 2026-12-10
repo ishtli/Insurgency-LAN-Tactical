@@ -7,9 +7,15 @@ public Action AiQa(int args){
     for(int i=1;i<=MaxClients;i++)if(IsClientInGame(i)&&IsPlayerAlive(i)){if(GetClientTeam(i)==2)ally=i;else if(AiEnemy(i)&&count<2)enemy[count++]=i;}
     PrintToServer("AI_QA state=%d enemies=%d ally=%d",GameRules_GetProp("m_iGameState"),count,ally);
     if(StrEqual(mode,"control")){AiQaControl();return Plugin_Handled;}
+    if(StrEqual(mode,"buddy_ready")){fixtureMode=true;testGuard=true;ledger.Clear();for(int i=1;i<=MaxClients;i++)if(Unit(i)){spent[i]=0;if(!IsPlayerAlive(i))SDKCall(forceRespawn,i);if(IsPlayerAlive(i))SetEntityHealth(i,10000);}PrintToServer("AI_QA fixture revived; damage guard enabled");return Plugin_Handled;}
+    if(StrEqual(mode,"pickup")){PickupQa();return Plugin_Handled;}
+    if(StrEqual(mode,"buddy_player")){for(int i=1;i<=MaxClients;i++)if(Human(i)&&IsFakeClient(i)){SetEntityFlags(i,GetEntityFlags(i)&~FL_FAKECLIENT);PrintToServer("QA native-player flag cleared on fixture %d",i);}return Plugin_Handled;}
     if(StrEqual(mode,"hold")){ConVar pre=FindConVar("mp_timer_preround"),game=FindConVar("mp_timer_pregame");pre.SetBounds(ConVarBound_Upper,false);game.SetBounds(ConVarBound_Upper,false);pre.FloatValue=3600.0;game.FloatValue=3600.0;PrintToServer("AI_QA isolated preround timers extended without changing native game state");return Plugin_Handled;}
     if(StrEqual(mode,"buddy")){AiBuddyQaStart();return Plugin_Handled;}
     if(StrEqual(mode,"buddy_recovery")){AiBuddyQaStart(true);return Plugin_Handled;}
+    if(StrEqual(mode,"buddy_stairs")){AiBuddyQaRegroup(true);return Plugin_Handled;}
+    if(StrEqual(mode,"buddy_requests")){AiBuddyQaRequests();return Plugin_Handled;}
+    if(StrEqual(mode,"buddy_respawn")){AiBuddyQaRegroup(false);return Plugin_Handled;}
     if(StrEqual(mode,"buddy_rules")){AiBuddyQaContracts();return Plugin_Handled;}
     if(StrEqual(mode,"buddy_throw")){AiBuddyQaThrow();return Plugin_Handled;}
     if(StrEqual(mode,"buddy_geometry")){AiBuddyQaGeometry();return Plugin_Handled;}

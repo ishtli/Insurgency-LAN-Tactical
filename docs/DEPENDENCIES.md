@@ -19,9 +19,11 @@
 
 仓库不含 SourceMod / Metamod / SteamCMD / 游戏的完整运行时，不声称独立权利覆盖外部作品。贡献代码应具有可公开再分发的来源；不要提交来源不明的服务器缓存包。
 
+1.0.4 的玩家拾取保护使用上述固定版本 SourceMod 随附的 DHooks 扩展（Windows 文件 `addons/sourcemod/extensions/dhooks.ext.dll`），无需新增工坊订阅。原生导航与拾取的本地 gamedata 增补见 [接口说明](NATIVE_NAVIGATION.md)；本版只验证 Windows 服务端。
+
 ## English
 
-Project code is GPL-3.0-or-later. External components retain their own licenses.
+Project code is GPL-3.0-or-later. External components retain their own licenses. Version 1.0.4 uses the DHooks extension included in the pinned SourceMod distribution for ground-loot protection; no additional Workshop subscription is required. Native-interface runtime validation is Windows-only.
 
 SourceMod `1.11.0-git6970`, Metamod `1.12.0-git1231` and a Valve SteamCMD snapshot are downloaded from the official URLs above; pinned SHA-256 hashes live in `dependencies.json`. They are not bundled as full runtimes.
 

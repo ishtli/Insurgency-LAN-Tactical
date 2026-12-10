@@ -80,7 +80,7 @@ bool AiBuddyLaneGoal(int bot,int owner,int serial,const float feet[3],float goal
     }
     return false;
 }
-bool AiBuddyBackoff(int bot,int owner,const float feet[3],float goal[3]){
+bool AiBuddyBackoff(int bot,int owner,const float feet[3],float goal[3],float minimumStall=1.15){
     float now=GetGameTime();
     if(buddyBackoffUntil[bot]>0.0){
         if(now<buddyBackoffUntil[bot]&&AiCoverRange(feet,buddyBackoffGoal[bot])>24.0){goal=buddyBackoffGoal[bot];return true;}
@@ -92,7 +92,7 @@ bool AiBuddyBackoff(int bot,int owner,const float feet[3],float goal[3]){
         int count=buddySafeCount[bot];if(count==0||GetVectorDistance(feet,buddySafeAnchor[bot][(count-1)%BUDDY_SAFE_ANCHORS])>=64.0){buddySafeAnchor[bot][count%BUDDY_SAFE_ANCHORS]=feet;buddySafeCount[bot]++;}
         return false;
     }
-    if(!AiBuddyShouldBackoff(now-buddyProgressAt[bot],now>=buddyBackoffAfter[bot]))return false;
+    if(now-buddyProgressAt[bot]<minimumStall||!AiBuddyShouldBackoff(now-buddyProgressAt[bot],now>=buddyBackoffAfter[bot]))return false;
     buddyBackoffAfter[bot]=now+2.5;buddyRouteVariant[bot]++;buddyRouteNext[bot]=0.0;buddyRouteValid[bot]=false;
     bool found;int count=buddySafeCount[bot],oldest=count-BUDDY_SAFE_ANCHORS;if(oldest<0)oldest=0;
     for(int n=count-1;n>=oldest;n--){goal=buddySafeAnchor[bot][n%BUDDY_SAFE_ANCHORS];float distance=GetVectorDistance(feet,goal);if(distance<55.0||distance>220.0)continue;if(AiBuddyCorridorPath(bot,owner,feet,goal)){found=true;break;}}
