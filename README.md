@@ -4,13 +4,26 @@
 
 ## 中文说明
 
+### 创意工坊支持
+
+先在 Steam 订阅下列四项，并等待游戏下载完成。启动器点“刷新下载”后读取本机已下载的工坊内容，生成运行时适配设置；不会执行订阅包里的 CFG，也不会改动订阅原文件。
+
+| 创意工坊内容 | 订阅链接 | 本项目中的用途 |
+| --- | --- | --- |
+| 35 Angry Bots（35ABMAIN） | [Steam 工坊 859127166](https://steamcommunity.com/sharedfiles/filedetails/?id=859127166) | 基础玩法、装备和素材 |
+| Realistic bots | [Steam 工坊 3754471128](https://steamcommunity.com/sharedfiles/filedetails/?id=3754471128) | 读取感知配置中的受限参数 |
+| BR.1 – 35 Angry Bots Patch | [Steam 工坊 1494536195](https://steamcommunity.com/sharedfiles/filedetails/?id=1494536195) | 读取敌方配装定义 |
+| TCE – The Co-Op Experience | [Steam 工坊 2752265980](https://steamcommunity.com/sharedfiles/filedetails/?id=2752265980) | 读取武器分类和行为定义 |
+
+游戏与工坊资源不随本项目的 ZIP 重分发。本项目尚无独立工坊 ID；生成适配内容的跨客户端自动分发尚未完成双端验证。各项来源与许可见 [依赖说明](docs/DEPENDENCIES.md)。
+
+### 项目与功能
+
 Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅助插件。以公开版 **35 Angry Bots** 为基础，提供 AI 难度、个人复活、阶段失败重试、状态显示和离线复盘。
 
 **1.0.1：改善卡住后的寻路恢复；投掷物爆炸后敌军可短暂推进；友军 Bot 接入固定 4 档战术辅助。** 10 档名称仍为 `impossible`。
 
 支持游戏 Steam App **222880**，不是《Insurgency: Sandstorm》。项目优先验证单人本地体验，1–4 人合作是目标；跨电脑资源下载与所有地图的回滚仍需要更多实测。没有宣称取得或完整复刻某个私人服务器的配置。
-
-### 功能
 
 | 模块 | 行为 |
 | --- | --- |
@@ -40,18 +53,14 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 
 已有服务端可按 [安装说明](docs/INSTALL.md) 指向现有目录，不必重复下载。第一次装服不等于已完成一次游戏验证：SDK、Steam 或游戏更新可能需要调整运行时与 gamedata。
 
-### 工坊与外部依赖
+### 其他外部依赖
 
-| 内容 | 订阅 / 来源 | 用途 |
+| 内容 | 来源 | 用途 |
 | --- | --- | --- |
-| 35AB 公开版 | [859127166](https://steamcommunity.com/sharedfiles/filedetails/?id=859127166) | 基础玩法、装备和素材 |
-| Realistic bots | [3754471128](https://steamcommunity.com/sharedfiles/filedetails/?id=3754471128) | 读取感知配置中的受限参数 |
-| BR.1 – 35 Angry Bots Patch | [1494536195](https://steamcommunity.com/sharedfiles/filedetails/?id=1494536195) | 读取敌方配装定义 |
-| TCE – The Co-Op Experience | [2752265980](https://steamcommunity.com/sharedfiles/filedetails/?id=2752265980) | 读取武器分类和行为定义 |
 | SuicideBomber | [rrrfffrrr / vulpes33](https://github.com/vulpes33/Insurgency-server-plugins) | 可选自爆兵，MIT 来源，发布包含源码与编译插件 |
 | Lua Health Kit 1.6 | [D.Freddo，上游镜像](https://github.com/thecannons/Insurgency-dy-sourcemod/blob/master/scripting/c_lua_healing_script.sp) | 可选医疗包，需自行取得兼容插件 |
 
-启动器从本机正式工坊下载读取内容，生成运行时适配层；不直接执行订阅 CFG，不修改订阅原文件。游戏、地图、工坊 VPK、SteamCMD、Metamod 和 SourceMod 运行时不随本项目发布包重分发。
+地图、SteamCMD、Metamod 和 SourceMod 运行时也不随本项目发布包重分发。
 
 **医疗包说明：** 公开包没有包含 Lua Health Kit 的源码或二进制，因为上述镜像未提供可确认的独立许可声明。工厂预设关闭医疗包；自行安装兼容的 `healthkit.smx` 后可在模组设置启用。已有用户安装不会被删除或替换。没有自制右键直接回血逻辑，没有除颤器。完整来源、许可与版本见 [依赖说明](docs/DEPENDENCIES.md)。
 
@@ -94,11 +103,24 @@ CI 执行 Windows 构建、自测与干净打包。数学、模拟与界面自�
 
 ## English
 
+### Steam Workshop support
+
+Subscribe to these four Steam Workshop items and let Steam finish downloading them. The launcher reads the local subscriptions after **Refresh Downloads** and generates runtime adapter settings; it does not execute subscribed CFG files or modify the downloaded items.
+
+| Workshop item | Subscribe | Used for |
+| --- | --- | --- |
+| 35 Angry Bots (35ABMAIN) | [Steam Workshop 859127166](https://steamcommunity.com/sharedfiles/filedetails/?id=859127166) | Base gameplay, equipment and assets |
+| Realistic bots | [Steam Workshop 3754471128](https://steamcommunity.com/sharedfiles/filedetails/?id=3754471128) | Bounded perception parameters |
+| BR.1 – 35 Angry Bots Patch | [Steam Workshop 1494536195](https://steamcommunity.com/sharedfiles/filedetails/?id=1494536195) | Enemy loadout definitions |
+| TCE – The Co-Op Experience | [Steam Workshop 2752265980](https://steamcommunity.com/sharedfiles/filedetails/?id=2752265980) | Weapon categories and behavior definitions |
+
+The ZIP does not redistribute game or Workshop assets. This project has no separate Workshop ID, and automatic distribution of its generated adapter to another client has not passed two-client testing. See [DEPENDENCIES.md](docs/DEPENDENCIES.md) for sources and licenses.
+
+### Project and features
+
 **Insurgency LAN Tactical 1.0.1** is a Windows launcher and SourceMod gameplay helper for **Insurgency (2014), Steam App 222880**. It builds on the public 35 Angry Bots Workshop package. This is not a Sandstorm mod or an exact reproduction of a private server.
 
 The project prioritizes locally tested single-player co-op. A 1–4 player LAN workflow is intended, but multi-client resource distribution and every map's restart/spawn behavior are not fully validated.
-
-### Features
 
 - Checkpoint map selection, saved profiles, independent AI difficulty, enemy count and friendly bots.
 - Original AB levels 0–3; shared enhanced tactics with graded aiming/shooting at 4–9; level 10 named **`impossible`**. Renaming 10 does not raise its parameters.
@@ -115,7 +137,7 @@ AI helpers include hearing, remembered/shared contacts, pre-aim, grenades, corne
 ### Installation
 
 1. Download the **Windows release ZIP** from [Releases](https://github.com/ishtli/Insurgency-LAN-Tactical/releases) and extract the entire folder. GitHub's source ZIP is not a ready-to-run build.
-2. Install the original game and subscribe to **35AB 859127166**, **Realistic bots 3754471128**, **BR.1 1494536195**, and **TCE 2752265980** using the links in the Chinese dependency table above.
+2. Install the original game and subscribe to the four Workshop items linked above.
 3. On a fresh machine, run `SetupServer.cmd`. After confirmation it downloads several GB of Valve server files and official Metamod/SourceMod archives, verifying their pinned SHA-256 hashes. It does not start a room or change antivirus/firewall settings.
 4. Open `InsurgencyLAN.exe`, refresh downloads, choose a Checkpoint map and start a local room. Routine play requires no game-console commands.
 
@@ -123,7 +145,7 @@ See [INSTALL.md](docs/INSTALL.md) for an existing server or custom path. The lau
 
 ### Dependencies and medical support
 
-Workshop/game assets and server runtime archives are not redistributed. The launcher reads subscribed sources without executing their CFGs or modifying the original downloads. SuicideBomber is included with its MIT source and notice.
+Server runtime archives are not redistributed. SuicideBomber is included with its MIT source and notice.
 
 **Lua Health Kit is an optional external dependency and is disabled in the public factory profile.** Its cited mirror has no independently confirmed license declaration, so neither its code nor binary is redistributed here. Obtain a compatible `healthkit.smx` yourself before enabling it. Existing local installations are not removed. No custom instant right-click heal or defibrillator is included.
 
