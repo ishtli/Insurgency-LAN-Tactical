@@ -2,7 +2,7 @@ using System;using System.IO;using System.Linq;using System.CodeDom.Compiler;usi
 class AiBalanceChecks {
 static void Need(bool ok,string message){if(!ok)throw new Exception(message);}
 static int Main(string[] args){try{
- string policy=File.ReadAllText(Path.Combine(args[0],"ai_response_policy.inc"))+File.ReadAllText(Path.Combine(args[0],"ai_buddy_policy.inc"));
+ string policy=File.ReadAllText(Path.Combine(args[0],"ai_response_policy.inc"))+File.ReadAllText(Path.Combine(args[0],"ai_buddy_policy.inc"))+File.ReadAllText(Path.Combine(args[0],"ai_posture_policy.inc"));
  policy=Regex.Replace(policy,@"(?m)^(float|bool|int) (Ai\w+)\(","public static $1 $2(");
  policy=Regex.Replace(policy,@"\bfloat\(([^()]+)\)","((float)($1))");policy=Regex.Replace(policy,@"\b(\d+\.\d+)\b","$1f");
  var result=new CSharpCodeProvider().CompileAssemblyFromSource(new CompilerParameters{GenerateInMemory=true},"public class P{"+policy+"}");Need(!result.Errors.HasErrors,String.Join("\n",result.Errors.Cast<CompilerError>().Select(x=>x.ToString())));var p=result.CompiledAssembly.GetType("P");Func<string,object[],float> f=(n,a)=>(float)p.GetMethod(n).Invoke(null,a);
@@ -12,6 +12,12 @@ static int Main(string[] args){try{
  foreach(float distance in new[]{5f,30f,80f})foreach(float seconds in new[]{0f,.3f,1f,2f,4f,8f}){float last=10000;for(int level=4;level<=10;level++){float error=f("AiGunHorizontalError",new object[]{distance,level,seconds});Need(error<last&&error>0,"Remapped shooting accuracy must progress across all grades");last=error;}Need(Math.Abs(f("AiGunHorizontalError",new object[]{distance,7,seconds})-f("AiTrackingBiasScale",new object[]{distance,0f,seconds}))<.001,"New 7 lost old 4 accuracy");Need(Math.Abs(f("AiGunHorizontalError",new object[]{distance,10,seconds})-f("AiTrackingBiasScale",new object[]{distance,1f,seconds}))<.001,"New 10 changed");}
  int[] friends={0,1,2,3,4,4,4,5,6,7,8};for(int level=0;level<=10;level++)Need((int)p.GetMethod("AiBuddyTier").Invoke(null,new object[]{level})==friends[level],"Incorrect friendly difficulty mapping");
  Func<string,object[],bool> b=(n,a)=>(bool)p.GetMethod(n).Invoke(null,a);
+ foreach(bool prone in new[]{false,true})foreach(float range in new[]{5f,29f,30f,39f,40f,80f}){
+  Need(!b("AiPronePolicy",new object[]{true,true,true,range,prone}),"Friendlies must never be allowed prone");
+  Need(!b("AiPronePolicy",new object[]{false,false,true,range,prone})&&!b("AiPronePolicy",new object[]{false,true,false,range,prone}),"Prone requires a stationary visible firefight");
+  Need(b("AiPronePolicy",new object[]{false,true,true,range,prone})==(range>=(prone?30f:40f)),"Enemy near/far prone threshold or hysteresis incorrect");
+ }
+ Need(f("AiPostureDelay",new object[]{0,1})>=.25f&&f("AiPostureDelay",new object[]{1,0})>=.25f&&f("AiPostureHold",new object[]{1})>=.8f,"Bot crouch/stand cannot bypass transition delay or minimum hold");
  Need(!b("AiBuddyShouldBackoff",new object[]{.8f,true})&&b("AiBuddyShouldBackoff",new object[]{1.2f,true})&&!b("AiBuddyShouldBackoff",new object[]{1.2f,false}),"Backoff requires sustained failure and respects cooldown");
  Need(b("AiBuddyRegroup",new object[]{1500f,300f,false,false}),"Distant guard must regroup even if the leader stopped");Need(!b("AiBuddyRegroup",new object[]{250f,50f,true,false}),"Friend already in formation must not crowd leader");Need(b("AiBuddyRegroup",new object[]{80f,50f,false,true}),"Blocked walking lane must be cleared");
  Need(!b("AiBuddyThrowAllowed",new object[]{false,false,false,false,3}),"Utility-in-hands leader requires gun cover");Need(!b("AiBuddyThrowAllowed",new object[]{true,true,false,false,3}),"Moving leader must not lose follower to grenade preparation");Need(!b("AiBuddyThrowAllowed",new object[]{true,false,false,true,3}),"Rear guard must retain gun cover");Need(b("AiBuddyThrowAllowed",new object[]{true,false,false,false,3}),"Stationary covered squad must retain counterclear capability");

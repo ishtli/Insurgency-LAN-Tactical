@@ -70,7 +70,7 @@ public sealed class ModuleSpec {
             Evidence="HUD 读取原生实体状态；护甲显示等级名称。任务进度与个人状态合并在屏幕中间同一个常驻提示框。",
             Settings=new[]{SettingSpec.Toggle("health","显示血量",true,"持续刷新个人 HP，条形图使用游戏字体支持的 ASCII 字符。"),SettingSpec.Toggle("armor","显示护甲名称",true,"仅显示无护甲、轻型护甲、重型护甲。"),SettingSpec.Toggle("enemies","显示存活敌人数",true,"统计目前已出生且存活的敌人；不包括尚未刷出的增援。"),SettingSpec.Toggle("progress","常驻任务进度",true,"接在个人状态下方，显示目标、阶段和失败重试次数。"),SettingSpec.Choice("position","合并信息显示区域","hint",new[]{"hint","center"},new[]{"屏幕中间常驻框","中央文字"},"按 HP、护甲、敌人数、个人剩余复活、任务进度顺序显示。"),SettingSpec.Number("refreshMs","刷新间隔（毫秒）",500,250,2000,"数值越小刷新越快。")}},
         new ModuleSpec {Id="botvote",Name="局内投票 · AI 设置",Version="本地辅助模块",Source="",ServerPlugin=true,DefaultEnabled=true,
-            Description="原生投票面板提供 AI 队友增删（0–3 个）、难度 0–10 及七档敌人数（5–35）。0–3 与 4–10 之间切换会重新载入当前地图以切换配装；4–10 内部调档即时生效。",
+            Description="原生投票面板提供 AI 队友增删（0–2 个）、难度 0–10 及七档敌人数（5–35）。0–3 与 4–10 之间切换会重新载入当前地图以切换配装；4–10 内部调档即时生效。",
             Evidence="通过 VoteSetup 补充面板条目；队友增删已由用户点选确认。敌人数按本体规则在下一回合生效；房主免冷却。",
             Settings=new[]{SettingSpec.Toggle("hostUnlimited","房主免投票冷却",true,"由本机 Steam 账号识别房主，原生投票和 AI 队友投票均生效。"),SettingSpec.Toggle("autoMenu","首次出生打开备用菜单",false,"默认使用原生投票面板；备用菜单也可通过聊天 !tactical 打开。"),SettingSpec.Number("seconds","投票持续时间（秒）",15,5,30,"赞成票须超过发起时真人队友总数的一半。"),SettingSpec.Number("cooldown","其他玩家投票间隔（秒）",30,0,300,"房主免冷却开启时，此数值只约束其他玩家。")}},
         new ModuleSpec {Id="feedback",Name="击杀提示",Version="原生播报 + 个人确认",Source="",ServerPlugin=true,DefaultEnabled=true,
@@ -98,6 +98,7 @@ public sealed class ModuleState {
 
 public sealed class SessionProfile {
     public const string MainName="TacticalRehearsal-Main";
+    public const int MaxFriendlyBots=2;
     public static readonly int[] EnemyChoices={5,10,15,20,25,30,35};
     public int Schema {get;set;}
     public string Name {get;set;}
@@ -118,7 +119,7 @@ public sealed class SessionProfile {
     public bool RequiresPlugin(string id){return Enabled(id)&&ModuleSpec.Find(id).ServerPlugin&&(id!="feedback"||Toggle("feedback","killText")||Toggle("feedback","killSound"));}
     public bool NeedsServer {get{return Modules.Any(m=>RequiresPlugin(m.Id));}}
     public static SessionProfile Create(string name,bool assisted) {
-        var p=new SessionProfile {Schema=13,Name=name,Map="ministry_coop",Enemies=15,Difficulty=assisted?6:1,FriendlyBots=0,MaxRounds=10,FriendlyFire=true};
+        var p=new SessionProfile {Schema=14,Name=name,Map="ministry_coop",Enemies=15,Difficulty=assisted?6:1,FriendlyBots=0,MaxRounds=10,FriendlyFire=true};
         foreach(var spec in ModuleSpec.All){var state=new ModuleState {Id=spec.Id,Enabled=spec.DefaultEnabled&&(!spec.ServerPlugin||assisted)&&(!AiEnhancements.Ids.Contains(spec.Id)||assisted)};foreach(var s in spec.Settings)state.Options[s.Key]=s.Default;p.Modules.Add(state);}
         if(!assisted){p.Module("feedback").Enabled=true;p.Module("feedback").Options["killText"]="0";p.Module("feedback").Options["killSound"]="0";}
         return p;
@@ -127,16 +128,16 @@ public sealed class SessionProfile {
     // their validated defaults and continue to migrate through ProfileStore.
     public static SessionProfile CreateMain(bool assisted) {
         var p=Create(MainName,assisted);
-        p.Enemies=20;p.Difficulty=assisted?5:1;p.FriendlyBots=3;
+        p.Enemies=20;p.Difficulty=assisted?5:1;p.FriendlyBots=MaxFriendlyBots;
         p.Module("healthkit").Enabled=true;
         return p;
     }
     public SessionProfile Clone(){return ProfileStore.Decode(ProfileStore.Encode(this));}
     public void Validate() {
-        if(Schema!=13)throw new InvalidDataException("不支持的预设版本。");
+        if(Schema!=14)throw new InvalidDataException("不支持的预设版本。");
         if(String.IsNullOrWhiteSpace(Name)||Name.Length>60||Name.Any(Char.IsControl))throw new InvalidDataException("预设名称必须为 1–60 个字符。");
         if(!LocalContent.SafeToken(Map))throw new InvalidDataException("地图名称无效。");
-        if(Enemies<1||Enemies>40||Difficulty<0||Difficulty>10||FriendlyBots<0||FriendlyBots>3||MaxRounds<1||MaxRounds>100)throw new InvalidDataException("预设中的人数、难度或轮数超出范围。");
+        if(Enemies<1||Enemies>40||Difficulty<0||Difficulty>10||FriendlyBots<0||FriendlyBots>MaxFriendlyBots||MaxRounds<1||MaxRounds>100)throw new InvalidDataException("预设中的人数、难度或轮数超出范围。");
         if(Modules==null||Modules.Count!=ModuleSpec.All.Length||Modules.Select(m=>m.Id).Distinct().Count()!=Modules.Count)throw new InvalidDataException("预设的模组清单不完整或有重复。");
         foreach(var spec in ModuleSpec.All) {
             var state=Modules.SingleOrDefault(m=>m.Id==spec.Id);if(state==null||state.Options==null||state.Options.Count!=spec.Settings.Length)throw new InvalidDataException("预设模组选项不完整："+spec.Name);
@@ -157,7 +158,8 @@ public sealed class SessionProfile {
 public static class ProfileStore {
     private static JavaScriptSerializer Json(){return new JavaScriptSerializer {MaxJsonLength=131072,RecursionLimit=20};}
     public static string Encode(SessionProfile p){p.Validate();return Json().Serialize(p);}
-    public static SessionProfile Decode(string text){if(text==null||text.Length>131072)throw new InvalidDataException("预设文件过大。");var p=Json().Deserialize<SessionProfile>(text);if(p==null)throw new InvalidDataException("空预设。");Migrate(p);MigrateAi(p);MigrateUnified(p);MigrateTactics(p);MigrateSquad(p);MigrateIntel(p);MigrateElite(p);MigrateDefense(p);MigrateTeamwork(p);MigrateReplay(p);p.Validate();return p;}
+    public static SessionProfile Decode(string text){if(text==null||text.Length>131072)throw new InvalidDataException("预设文件过大。");var p=Json().Deserialize<SessionProfile>(text);if(p==null)throw new InvalidDataException("空预设。");Migrate(p);MigrateAi(p);MigrateUnified(p);MigrateTactics(p);MigrateSquad(p);MigrateIntel(p);MigrateElite(p);MigrateDefense(p);MigrateTeamwork(p);MigrateReplay(p);MigrateFriendlyLimit(p);p.Validate();return p;}
+    private static void MigrateFriendlyLimit(SessionProfile p){if(p.Schema!=13)return;if(p.FriendlyBots==3)p.FriendlyBots=SessionProfile.MaxFriendlyBots;p.Schema=14;}
     private static void MigrateReplay(SessionProfile p){
         if(p.Schema!=12)return;
         if(!p.Module("stage").Options.ContainsKey("carryFixed"))p.Module("stage").Options["carryFixed"]="1";

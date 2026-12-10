@@ -52,7 +52,7 @@ public void PickupKeepActive(any value){
 }
 #if defined LOCAL_LAN_TESTING
 void PickupQa(){
-    int human,enemy,failed;for(int i=1;i<=MaxClients;i++)if(IsClientInGame(i)&&IsPlayerAlive(i)){if(Human(i))human=i;else if(AiEnemy(i))enemy=i;}
+    int human,enemy,failed;for(int i=1;i<=MaxClients;i++)if(IsClientInGame(i)&&IsPlayerAlive(i)){if(Human(i))human=i;else if(AiEnemy(i)&&GetPlayerWeaponSlot(i,0)>MaxClients&&AiFindGrenade(i,700.0)>MaxClients)enemy=i;}
     if(human==0||enemy==0||pickupHook==null){PrintToServer("PICKUP_QA missing fixture");return;}
     int current=GetPlayerWeaponSlot(human,0),item=GetPlayerWeaponSlot(enemy,0);
     if(current<=MaxClients||item<=MaxClients){PrintToServer("PICKUP_QA missing rifles");return;}

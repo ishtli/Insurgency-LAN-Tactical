@@ -1,23 +1,34 @@
 // Compiled only into the isolated QA plugin. Never ship this file's commands.
 #include "ai_target_qa.inc"
 #include "ai_buddy_qa.inc"
+#include "ai_posture_qa.inc"
+#include "ai_squad_fight_qa.inc"
 public Action AiQa(int args){
     for(int i=1;i<=MaxClients;i++)if(IsClientInGame(i)&&!IsFakeClient(i)){PrintToServer("AI_QA refused: real player connected");return Plugin_Handled;}
     char mode[24];GetCmdArg(1,mode,sizeof(mode));int enemy[2],count,ally;
     for(int i=1;i<=MaxClients;i++)if(IsClientInGame(i)&&IsPlayerAlive(i)){if(GetClientTeam(i)==2)ally=i;else if(AiEnemy(i)&&count<2)enemy[count++]=i;}
     PrintToServer("AI_QA state=%d enemies=%d ally=%d",GameRules_GetProp("m_iGameState"),count,ally);
+    if(StrEqual(mode,"squad_fight")){char option[16],level[16];GetCmdArg(2,option,sizeof(option));GetCmdArg(3,level,sizeof(level));AiQaFightStart(StringToInt(option),args>=3?StringToInt(level):7);return Plugin_Handled;}
+    if(StrEqual(mode,"posture")){char level[16];GetCmdArg(2,level,sizeof(level));AiPostureQaStart(args>=2?StringToInt(level):7);return Plugin_Handled;}
     if(StrEqual(mode,"control")){AiQaControl();return Plugin_Handled;}
-    if(StrEqual(mode,"buddy_ready")){fixtureMode=true;testGuard=true;ledger.Clear();for(int i=1;i<=MaxClients;i++)if(Unit(i)){spent[i]=0;if(!IsPlayerAlive(i))SDKCall(forceRespawn,i);if(IsPlayerAlive(i))SetEntityHealth(i,10000);}PrintToServer("AI_QA fixture revived; damage guard enabled");return Plugin_Handled;}
+    if(StrEqual(mode,"buddy_ready")){fixtureMode=true;testGuard=true;ledger.Clear();for(int i=1;i<=MaxClients;i++)if(Unit(i)||AiEnemy(i)){spent[i]=0;if(!IsPlayerAlive(i))SDKCall(forceRespawn,i);if(IsPlayerAlive(i))SetEntityHealth(i,10000);}PrintToServer("AI_QA fixture revived; damage guard enabled");return Plugin_Handled;}
+    if(StrEqual(mode,"buddy_resupply")){AiQaFightResupply();return Plugin_Handled;}
     if(StrEqual(mode,"pickup")){PickupQa();return Plugin_Handled;}
     if(StrEqual(mode,"buddy_player")){for(int i=1;i<=MaxClients;i++)if(Human(i)&&IsFakeClient(i)){SetEntityFlags(i,GetEntityFlags(i)&~FL_FAKECLIENT);PrintToServer("QA native-player flag cleared on fixture %d",i);}return Plugin_Handled;}
     if(StrEqual(mode,"hold")){ConVar pre=FindConVar("mp_timer_preround"),game=FindConVar("mp_timer_pregame");pre.SetBounds(ConVarBound_Upper,false);game.SetBounds(ConVarBound_Upper,false);pre.FloatValue=3600.0;game.FloatValue=3600.0;PrintToServer("AI_QA isolated preround timers extended without changing native game state");return Plugin_Handled;}
     if(StrEqual(mode,"buddy")){AiBuddyQaStart();return Plugin_Handled;}
     if(StrEqual(mode,"buddy_recovery")){AiBuddyQaStart(true);return Plugin_Handled;}
-    if(StrEqual(mode,"buddy_stairs")){AiBuddyQaRegroup(true);return Plugin_Handled;}
+    if(StrEqual(mode,"buddy_stairs")){char yaw[24];GetCmdArg(2,yaw,sizeof(yaw));AiBuddyQaRegroup(true,args>=2?StringToFloat(yaw):180.0);return Plugin_Handled;}
+    if(StrEqual(mode,"buddy_traverse")){AiBuddyQaTraverse();return Plugin_Handled;}
+    if(StrEqual(mode,"buddy_descend")){AiBuddyQaTraverse(true);return Plugin_Handled;}
+    if(StrEqual(mode,"buddy_record")){AiBuddyQaRegroup(true);buddyQaRecordedCount=0;buddyQaRecordComplete=false;buddyQaRecording=true;return Plugin_Handled;}
+    if(StrEqual(mode,"buddy_path")&&args==7){int actor=ally;float from[3],to[3];char number[24];for(int axis=0;axis<3;axis++){GetCmdArg(2+axis,number,sizeof(number));from[axis]=StringToFloat(number);GetCmdArg(5+axis,number,sizeof(number));to[axis]=StringToFloat(number);}PrintToServer("QA_PATH pass=%d",AiBuddyConnected(actor,from,to));return Plugin_Handled;}
     if(StrEqual(mode,"buddy_requests")){AiBuddyQaRequests();return Plugin_Handled;}
     if(StrEqual(mode,"buddy_respawn")){AiBuddyQaRegroup(false);return Plugin_Handled;}
     if(StrEqual(mode,"buddy_rules")){AiBuddyQaContracts();return Plugin_Handled;}
-    if(StrEqual(mode,"buddy_throw")){AiBuddyQaThrow();return Plugin_Handled;}
+    if(StrEqual(mode,"buddy_stations")){AiBuddyQaStations();return Plugin_Handled;}
+    if(StrEqual(mode,"buddy_throw")){if(!fightQaRunning)AiBuddyQaThrow();return Plugin_Handled;}
+    if(StrEqual(mode,"buddy_throw_home")){if(!fightQaRunning&&buddyQaUntil<=GetGameTime())AiBuddyQaThrowHome();return Plugin_Handled;}
     if(StrEqual(mode,"buddy_geometry")){AiBuddyQaGeometry();return Plugin_Handled;}
     if(StrEqual(mode,"perception")&&count>0&&ally>0){AiQaPerception(enemy[0],ally);return Plugin_Handled;}
     if(StrEqual(mode,"supply")){for(int bot=1;bot<=MaxClients;bot++)if(AiCombatBot(bot)&&IsPlayerAlive(bot)){PrintToServer("AI_QA supply bot=%d team=%d received=%d available=%d role=%s",bot,GetClientTeam(bot),GetEntProp(bot,Prop_Send,"m_nRecievedTokens"),GetEntProp(bot,Prop_Send,"m_nAvailableTokens"),aiRole[bot]);for(int slot=0;slot<GetEntPropArraySize(bot,Prop_Send,"m_hMyWeapons");slot++){int item=GetEntPropEnt(bot,Prop_Send,"m_hMyWeapons",slot);if(!AiThrowable(item))continue;char itemName[64];GetEntityClassname(item,itemName,sizeof(itemName));int ammo=GetEntProp(item,Prop_Send,"m_iPrimaryAmmoType"),reserve=ammo>=0?GetEntProp(bot,Prop_Send,"m_iAmmo",4,ammo):0;PrintToServer("AI_QA grenade bot=%d name=%s clip=%d reserve=%d",bot,itemName,GetEntProp(item,Prop_Send,"m_iClip1"),reserve);}}return Plugin_Handled;}
@@ -35,7 +46,7 @@ public Action AiQa(int args){
     }
     return Plugin_Handled;
 }
-void AiQaCheck(bool passed,const char[] label,int &failed){PrintToServer("AI_QA_CONTROL %s %s",passed?"PASS":"FAIL",label);if(!passed)failed++;}
+void AiQaCheck(bool passed,const char[] label,int &failed){PrintToServer("AI_QA_CONTROL %s %s",passed?"PASS":"FAIL",label);if(!passed){failed++;LogMessage("AI_QA_FAIL %s",label);}}
 void AiQaControl(){
     int bots[4],count,failed;for(int i=1;i<=MaxClients&&count<4;i++)if(AiEnemy(i)&&IsPlayerAlive(i)&&!AiBomber(i))bots[count++]=i;
     if(count<4){PrintToServer("AI_QA_CONTROL needs four live enemy bots");return;}
@@ -59,6 +70,9 @@ void AiQaControl(){
         aiThrowState[bot]=2;aiThrowRef[bot]=EntIndexToEntRef(grenade);aiReturnRef[bot]=EntIndexToEntRef(gun);aiThrowAim[bot]=angles;aiThrowPhaseAt[bot]=now;aiThrowStarted[bot]=now;aiMoveRecoverUntil[bot]=now+1.0;aiAimedUntil[bot]=now+1.0;
         velocity[0]=240.0;buttons=IN_FORWARD|IN_SPEED;int impulse;OnPlayerRunCmd(bot,buttons,impulse,velocity,angles,weapon);
         AiQaCheck(aiThrowState[bot]==2&&weapon==grenade&&velocity[0]==0.0&&(buttons&IN_ATTACK)!=0&&(buttons&IN_SPEED)==0,"primed throw owns aim/weapon/motion despite recovery and aim threat",failed);
+        AiQaCheck(AiThrowWeaponSwitch(bot,gun)==Plugin_Handled&&AiThrowWeaponSwitch(bot,grenade)==Plugin_Continue,"native gun selection cannot holster an owned primed grenade",failed);
+        aiThrowState[bot]=4;AiQaCheck(AiThrowWeaponSwitch(bot,gun)==Plugin_Continue,"actual release returns native weapon switching",failed);
+        aiThrowState[bot]=1;AiQaCheck(AiThrowWeaponSwitch(bot,gun)==Plugin_Continue,"unprimed self-defense permits native gun switching",failed);
         aiThrowState[bot]=1;AiGrenadeCommand(bot,buttons,velocity,angles,weapon);AiQaCheck(aiThrowState[bot]==0&&weapon==gun,"unprimed throw switches to gun when directly aimed at",failed);
     }else AiQaCheck(false,"grenade inventory needed for throw arbitration",failed);
     for(int i=1;i<=MaxClients;i++)if(AiCombatBot(i))AiClientReset(i);

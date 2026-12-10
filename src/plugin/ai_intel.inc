@@ -57,7 +57,7 @@ void AiIntelSound(int entity,const char[] sample,const char[] entry,float volume
 }
 public void AiIntelWeaponFire(Event event,const char[] name,bool dontBroadcast){
     #if defined LOCAL_LAN_TESTING
-    int qaShooter=GetClientOfUserId(event.GetInt("userid"));if(qaShooter>0&&IsClientInGame(qaShooter))AiQaTargetShot(qaShooter);
+    int qaShooter=GetClientOfUserId(event.GetInt("userid"));if(qaShooter>0&&IsClientInGame(qaShooter)){AiQaTargetShot(qaShooter);AiQaFightShot(qaShooter);}
     #endif
     int client=GetClientOfUserId(event.GetInt("userid"));if(AiCombatBot(client)){if(AiIntelGun(client))aiGunFiredAt[client]=GetGameTime();AiTeamFire(client);if(AiEnemy(client))AiBenchmarkShot(client);}
     if((Unit(client)||AiEnemy(client))&&AiIntelGun(client))AiCoverShot(client);

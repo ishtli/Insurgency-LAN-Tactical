@@ -26,7 +26,7 @@ public static class ManagedServer {
         if(!NeedsTacticalCore(p))return null;string path=Path.Combine(Path.GetFullPath(bundleRoot),@"server-plugins\tactical_assist.smx");
         if(!File.Exists(path)||new FileInfo(path).Length<64)return "启动器缺少配套生产插件。请完整解压启动器压缩包，并保留同目录的 server-plugins 文件夹；不要只运行单独的 exe。";
         try{using(var input=new BinaryReader(File.OpenRead(path)))if(input.ReadUInt32()!=0x53504646)return "配套生产插件不是有效的 SMX 文件，请重新完整解压本版本。";}catch(IOException){return "配套生产插件暂时无法读取，请检查 server-plugins 文件夹。";}catch(UnauthorizedAccessException){return "配套生产插件无法读取，请检查 server-plugins 文件夹的读取权限。";}
-        return null;
+        return RuntimeBundle.GamedataIssue(bundleRoot);
     }
     public static void AssertBundle(SessionProfile p,string bundleRoot){string issue=BundleIssue(p,bundleRoot);if(issue!=null)throw new IOException(issue);}
     public static Process Start(SessionProfile p,LocalContent content){
@@ -43,27 +43,26 @@ public static class ManagedServer {
         var process=Process.Start(new ProcessStartInfo(Path.Combine(Root,"srcds.exe"),Arguments(p)) {UseShellExecute=true,WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=Root});
         string bootError=null;
         DateTime deadline=DateTime.UtcNow.AddSeconds(180);
-        try{while(DateTime.UtcNow<deadline){if(process.HasExited)throw new IOException("本地服务端启动失败，请查看服务端日志。");Thread.Sleep(1500);try{if(Command("status").Contains("hostname")){AssertPluginsLoaded(p,Command("sm plugins list"));ConfigureArmor(Command("listtheateritems"));if(ServerQuery.Ready(HostAddress,GamePort,p.Map))return process;bootError="RCON 已响应，但游戏 UDP 查询尚未就绪。";}}catch(IOException ex){bootError=ex.Message;}catch(SocketException ex){bootError=ex.Message;}}throw new IOException("本地服务端未就绪。"+(bootError==null?"请查看日志。":bootError));}catch{Stop(process);throw;}
+        try{while(DateTime.UtcNow<deadline){if(process.HasExited)throw new IOException("本地服务端启动失败，请查看服务端日志。");Thread.Sleep(1500);try{if(Command("status").Contains("hostname")){AssertPluginsLoaded(p,Command("sm plugins list"));if(NeedsTacticalCore(p))AssertRuntime(p,Command("sm_tactical_runtime_status"));ConfigureArmor(Command("listtheateritems"));if(ServerQuery.Ready(HostAddress,GamePort,p.Map))return process;bootError="RCON 已响应，但游戏 UDP 查询尚未就绪。";}}catch(RuntimeDependencyException){throw;}catch(IOException ex){bootError=ex.Message;}catch(SocketException ex){bootError=ex.Message;}}throw new IOException("本地服务端未就绪。"+(bootError==null?"请查看日志。":bootError));}catch{Stop(process);throw;}
     }
     public static string Arguments(SessionProfile p){p.Validate();return "-game insurgency -console -insecure -nobattleye -strictportbind -ip 0.0.0.0 -maxplayers 48 -port "+GamePort+" -clientport "+SidePort+" -tickrate 64 -workshop +sv_master_legacy_mode 1 +setmaster disable +sv_workshop_enabled 1 +sv_workshop_list_file codex_subscribed_file_ids.txt +sv_workshop_mapcycle_start 0 +sv_workshop_mapcycle_random 0 +servercfgfile codex_lan_rules.cfg +exec codex_lan_rules.cfg +map "+p.Map+" checkpoint";}
     public static string Command(string command){using(var r=new LocalRcon(GamePort,secret))return r.Execute(command);}
     // Called only after Start has established that our server is stopped.
     // Keep the in-progress room on its loaded version; install the bundled
     // production plugin atomically before the next server process is created.
-    internal static void SyncTacticalPlugin(string serverRoot,string bundleRoot){
-        string root=Path.GetFullPath(serverRoot),source=Path.Combine(Path.GetFullPath(bundleRoot),@"server-plugins\tactical_assist.smx"),dir=Path.Combine(root,@"insurgency\addons\sourcemod\plugins"),target=Path.Combine(dir,"tactical_assist.smx"),backups=Path.Combine(root,"launcher-backups");
-        if(!File.Exists(Path.Combine(root,"srcds.exe"))||!Directory.Exists(dir))throw new IOException("本地服务端目录不完整。");
-        if(!File.Exists(source)||new FileInfo(source).Length<64)throw new IOException("启动器缺少生产插件，请保留同目录 server-plugins 文件夹。");
-        foreach(string path in new[]{root,dir,source,target,backups})if((File.Exists(path)||Directory.Exists(path))&&(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new IOException("插件同步路径不能是链接。");
-        byte[] bytes=File.ReadAllBytes(source);if(File.Exists(target)&&File.ReadAllBytes(target).SequenceEqual(bytes))return;
-        Directory.CreateDirectory(backups);string temp=Path.Combine(dir,".codex-core-"+Guid.NewGuid().ToString("N")+".tmp"),backup=Path.Combine(backups,"tactical-assist-"+Guid.NewGuid().ToString("N")+".smx");
-        try{File.WriteAllBytes(temp,bytes);if(File.Exists(target))File.Replace(temp,target,backup);else File.Move(temp,target);}finally{if(File.Exists(temp))File.Delete(temp);}
-    }
+    internal static void SyncTacticalPlugin(string serverRoot,string bundleRoot){RuntimeBundle.Sync(serverRoot,bundleRoot);}
     public static void AssertPluginsLoaded(SessionProfile p,string listing){
         var required=new List<string>();if(p.Enabled("healthkit"))required.Add("Lua Health Kit");if(p.Enabled("bomber"))required.Add("SuicideBomber");if(p.RequiresPlugin("hud")||p.RequiresPlugin("feedback")||p.RequiresPlugin("stage")||p.RequiresPlugin("botvote")||p.RequiresPlugin("aiperception")||p.RequiresPlugin("tcebehavior")||p.RequiresPlugin("replay"))required.Add("Local Tactical Assist");
         var missing=required.Where(name=>!Regex.IsMatch(listing,@"^\s*\d+\s+\"""+Regex.Escape(name)+@"\""\s+\([^\r\n]+\)\s+by\s",RegexOptions.Multiline)).ToArray();
         if(missing.Length>0)throw new IOException("插件未成功加载："+String.Join("、",missing)+"。本次不启动不完整的辅助规则。");
-        if(p.RequiresPlugin("stage")||p.RequiresPlugin("aiperception")||p.RequiresPlugin("tcebehavior")||p.RequiresPlugin("replay")){var match=Regex.Match(listing,"\\\"Local Tactical Assist\\\"\\s+\\(([^)]+)\\)");Version version;Version minimum=new Version(1,0,4);if(!match.Success||!Version.TryParse(match.Groups[1].Value,out version)||version<minimum)throw new IOException("当前 AI 选项需要 Local Tactical Assist "+minimum+" 或更新版本，请使用本版本启动器及配套 server-plugins。");}
+        if(p.RequiresPlugin("stage")||p.RequiresPlugin("aiperception")||p.RequiresPlugin("tcebehavior")||p.RequiresPlugin("replay")){var match=Regex.Match(listing,"\\\"Local Tactical Assist\\\"\\s+\\(([^)]+)\\)");Version version;Version minimum=new Version(1,0,5);if(!match.Success||!Version.TryParse(match.Groups[1].Value,out version)||version<minimum)throw new IOException("当前 AI 选项需要 Local Tactical Assist "+minimum+" 或更新版本，请使用本版本启动器及配套 server-plugins。");}
+    }
+    public static void AssertRuntime(SessionProfile profile,string output){
+        if(!NeedsTacticalCore(profile))return;
+        var match=Regex.Match(output,@"(?m)^TACTICAL_RUNTIME version=([0-9.]+) native_navigation=([01]) pickup_guard=([01]) posture_gate=([01])\s*$");
+        if(!match.Success)throw new RuntimeDependencyException("服务端没有返回新版功能检查结果，请更新完整配套插件后重开房间。");
+        var missing=new List<string>();if(match.Groups[2].Value!="1")missing.Add("友军导航");if(match.Groups[3].Value!="1")missing.Add("拾取保枪");if(match.Groups[4].Value!="1")missing.Add("Bot 姿态限制");
+        if(missing.Count>0)throw new RuntimeDependencyException("配套接口未正确加载："+String.Join("、",missing)+"。请完整更新 server-plugins 及 gamedata 后重开房间。");
     }
     public static Dictionary<string,List<int>> ArmorIds(string output){
         var result=new Dictionary<string,List<int>>{{"light",new List<int>()},{"heavy",new List<int>()}};

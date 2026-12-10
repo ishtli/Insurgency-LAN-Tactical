@@ -11,7 +11,7 @@ int buddyBackoffs,buddyDetours,buddyYields,buddySeparationFrames;
 bool AiBuddyWalkStep(int bot,const float feet[3],float goal[3]){
     // Validate static geometry first. A body trace that starts inside another
     // friendly hull otherwise rejects every escape direction forever.
-    aiGeometryPlanning=true;bool clear=AiSliceWalk(bot,feet,goal);aiGeometryPlanning=false;if(!clear)return false;
+    aiGeometryPlanning=true;bool clear=AiBuddyGroundStep(bot,feet,goal);aiGeometryPlanning=false;if(!clear)return false;
     for(int other=1;other<=MaxClients;other++)if(other!=bot&&IsClientInGame(other)&&IsPlayerAlive(other)){
         float pos[3];GetClientAbsOrigin(other,pos);if(FloatAbs(pos[2]-feet[2])>72.0)continue;
         // Only the approximate native body width is a hard limit. Comfort

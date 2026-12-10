@@ -2,6 +2,7 @@
 ConVar aiCoverOn,aiCoverRadius,aiCoverHold;
 // 0 native, 1 moving to cover, 2 guarded, 3 brief peek, 4 evasive step.
 int aiCoverState[MAXPLAYERS+1];bool aiCoverDuck[MAXPLAYERS+1];
+float aiCoverPeekReadyAt[MAXPLAYERS+1];
 float aiCoverThreat[MAXPLAYERS+1][3],aiCoverHome[MAXPLAYERS+1][3],aiCoverPeek[MAXPLAYERS+1][3],aiCoverAnchor[MAXPLAYERS+1][3];
 float aiCoverUntil[MAXPLAYERS+1],aiCoverPressure[MAXPLAYERS+1],aiCoverHoldUntil[MAXPLAYERS+1],aiCoverNext[MAXPLAYERS+1],aiCoverStateAt[MAXPLAYERS+1],aiCoverProgress[MAXPLAYERS+1],aiCoverDistance[MAXPLAYERS+1];
 float aiCoverBadPos[MAXPLAYERS+1][3],aiCoverBadUntil[MAXPLAYERS+1];
@@ -41,7 +42,7 @@ bool AiCoverStanceBlocked(int bot,const float feet[3],const float threat[3],bool
     }return true;
 }
 bool AiCoverBlocked(int bot,const float feet[3],const float threat[3],bool &duck){if(AiCoverStanceBlocked(bot,feet,threat,false)){duck=false;return true;}if(AiCoverStanceBlocked(bot,feet,threat,true)){duck=true;return true;}return false;}
-void AiCoverStart(int bot,int state){if(aiCoverState[bot]!=state){aiCoverState[bot]=state;ReplayDecision(bot,"cover_transition");}aiCoverStateAt[bot]=GetGameTime();aiCoverProgress[bot]=GetGameTime();aiCoverDistance[bot]=99999.0;}
+void AiCoverStart(int bot,int state){if(aiCoverState[bot]!=state){aiCoverState[bot]=state;ReplayDecision(bot,"cover_transition");}aiCoverStateAt[bot]=GetGameTime();aiCoverPeekReadyAt[bot]=0.0;aiCoverProgress[bot]=GetGameTime();aiCoverDistance[bot]=99999.0;}
 void AiCoverEnd(int bot){aiCoverState[bot]=0;aiCoverNext[bot]=GetGameTime()+0.45;}
 bool AiCoverMotor(int bot,const float feet[3],const float goal[3],float velocity[3],const float angles[3]){
     float dx=goal[0]-feet[0],dy=goal[1]-feet[1],distance=SquareRoot(dx*dx+dy*dy);if(distance<10.0){velocity[0]=0.0;velocity[1]=0.0;return true;}
@@ -52,11 +53,18 @@ bool AiCoverMotor(int bot,const float feet[3],const float goal[3],float velocity
     AiSliceWishLocal(angles[1],dx/distance*200.0,dy/distance*200.0,velocity[0],velocity[1]);return false;
 }
 bool AiCoverChoosePeek(int bot,const float feet[3]){
-    if(aiCoverDuck[bot]){aiCoverPeek[bot]=feet;return true;}
+    // An exposed shoulder is not a firing aperture. Use the remembered
+    // threat point and a real standing-eye ray through the map opening.
+    if(aiCoverDuck[bot]&&AiCoverPeekLane(feet,aiCoverThreat[bot])){aiCoverPeek[bot]=feet;return true;}
     float dx=aiCoverThreat[bot][0]-feet[0],dy=aiCoverThreat[bot][1]-feet[1],length=SquareRoot(dx*dx+dy*dy);if(length<1.0)return false;
     for(int attempt=0;attempt<2;attempt++){float side=(attempt==0?1.0:-1.0)*(bot%2==0?1.0:-1.0);float point[3];point=feet;point[0]-=dy/length*side*32.0;point[1]+=dx/length*side*32.0;bool duck;
-        if(!AiCoverReserved(bot,point)&&AiCoverWalk(bot,feet,point)&&!AiCoverBlocked(bot,point,aiCoverThreat[bot],duck)){aiCoverPeek[bot]=point;return true;}}
+        if(!AiCoverReserved(bot,point)&&AiCoverWalk(bot,feet,point)&&AiCoverPeekLane(point,aiCoverThreat[bot])&&!AiCoverBlocked(bot,point,aiCoverThreat[bot],duck)){aiCoverPeek[bot]=point;return true;}}
     return false;
+}
+bool AiCoverPeekLane(const float feet[3],const float threat[3]){
+    float eye[3];eye=feet;eye[2]+=69.0;
+    Handle ray=TR_TraceRayFilterEx(eye,threat,MASK_SHOT,RayType_EndPoint,AiSoundTrace);
+    bool clear=!TR_StartSolid(ray)&&(!TR_DidHit(ray)||TR_GetFraction(ray)>0.98);delete ray;return clear;
 }
 bool AiCoverCommand(int bot,int &buttons,float velocity[3],float angles[3],int &weapon){
     float now=GetGameTime();if(!AiCoverEnabled(bot)||AiBomber(bot)){aiCoverState[bot]=0;return false;}
@@ -78,8 +86,18 @@ bool AiCoverCommand(int bot,int &buttons,float velocity[3],float angles[3],int &
         if(state==1&&aiCoverDuck[bot]&&AiCoverRange(feet,aiCoverHome[bot])<48.0)buttons|=IN_DUCK;
         if(arrived){buttons&=~IN_ATTACK;if(state==4){AiCoverEnd(bot);}else{AiCoverStart(bot,2);aiCoverHoldUntil[bot]=now+aiCoverHold.FloatValue;aiCoverArrived++;}}else if(aiCoverState[bot]!=0)AiCoverMovingFire(bot,buttons,velocity,angles);return true;}
     if(state==3){
-        if(now<aiCoverPressure[bot]||now-aiCoverStateAt[bot]>0.6){AiCoverStart(bot,1);buttons&=~IN_ATTACK;velocity[0]=0.0;velocity[1]=0.0;return true;}
-        int nativeFire=buttons&IN_ATTACK;buttons&=~IN_DUCK;buttons&=~IN_ATTACK;if(AiCoverMotor(bot,feet,aiCoverPeek[bot],velocity,angles)){velocity[0]=0.0;velocity[1]=0.0;if(!AiIntelAim(bot,velocity,angles,buttons))buttons|=nativeFire;}return true;
+        // Start the firing window only after the body actually clears its
+        // crouch/stand transition. A 0.6 s timer from the request alone ended
+        // before the new posture gate could raise eyes above a window sill.
+        bool finished=aiCoverPeekReadyAt[bot]>0.0&&now-aiCoverPeekReadyAt[bot]>0.6;
+        if(now<aiCoverPressure[bot]||finished||now-aiCoverStateAt[bot]>3.0){AiCoverStart(bot,1);buttons&=~IN_ATTACK;velocity[0]=0.0;velocity[1]=0.0;return true;}
+        int nativeFire=buttons&IN_ATTACK;buttons&=~(IN_DUCK|IN_ATTACK);
+        if(AiCoverMotor(bot,feet,aiCoverPeek[bot],velocity,angles)){
+            velocity[0]=0.0;velocity[1]=0.0;
+            bool ready=AiStance(bot)==0&&eyes[2]-feet[2]>=64.0;
+            if(ready){if(aiCoverPeekReadyAt[bot]==0.0){aiCoverPeekReadyAt[bot]=now;ReplayDecision(bot,"cover_peek_ready");}if(!AiIntelAim(bot,velocity,angles,buttons))buttons|=nativeFire;}
+        }
+        return true;
     }
     // Stay behind the actual protected stance. Opening doors or a changed
     // threat angle invalidates it; an actual hit also marks this spot unsafe.

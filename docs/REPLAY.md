@@ -54,3 +54,15 @@ No player names, SteamIDs, IPs, chat, RCON passwords or automatic uploads. Inspe
 ## 1.0.3 小队记录
 
 角色抽样增加姿态、跟随玩家、距离、分区射界、路线目标、是否回退与路线变体；`squad_counters` 汇总路线、侧道、回退、行进开火和后方警戒。新增 `buddy_grenade_warning` 与 `buddy_grenade_release`，可核对提醒接收人数、提前毫秒数和迟到边界。事件发送成功只证明服务端下发，不能证明用户音量设置下的实际可听性。
+
+## 1.0.5 跟随记录
+
+`buddy_native_active` 表示正在使用原生导航，`buddy_trail_link` 表示沿玩家真实落地路点衔接，`buddy_local_position` 表示正在附近选位；目标三维坐标为 `buddy_goal_x/y/z`。结合队友和玩家的位置、高度、速度及 `buddy_regroup`，可区分远处归队、跨层错位、路口受阻和已到位掩护。模式事件为 `buddy_native_regroup`、`buddy_trail_link`、`buddy_local_position`，停止原生请求记录 `buddy_native_stop`。这些字段只做诊断，不参与决策。
+
+窄路等待记录 `buddy_passage_wait`、`buddy_station_release` 事件；状态行的 `buddy_station`、`buddy_station_x/y/z`、`buddy_station_seconds` 分别表示是否等待、固定位置与剩余秒数。`posture_transition` 记录通过姿态门控的请求；角色的 `stance` 与 `desired_stance` 可用于核对实际状态，但不能代替客户端动画观察。
+
+`wish_x/y` 和 `command_yaw` 记录最终输入的世界移动方向与视角，帮助定位转向后跑偏。`cover_peek_ready` 表示已实际起身并开始探头射击窗口。隔离测试还会产生 `qa_squad_frame`、`qa_squad_result`；这些测试入口和事件不编入正式插件。
+
+投掷取消新增明确原因：`throw_cancel_timeout`、`throw_cancel_missing_item`、`throw_cancel_blocked_arc`、`throw_cancel_policy_or_follow`，与已有的 `throw_cancel_self_defense` 区分。结合 `ai_throw_draw_cancel` 的准备时长和持有物，可以判断是否因换武器、路径安全或自保取消，而不把所有未出手都归为 AI 不积极。
+
+English: follow telemetry distinguishes native navigation, grounded route links and local positioning, with 3D destination coordinates. Use these modes together with positions, elevation, movement and regroup status; sampled distance alone is not proof of successful cover.

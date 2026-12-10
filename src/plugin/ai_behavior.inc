@@ -31,6 +31,7 @@ char aiSaved[sizeof(aiNames)][64];
 #include "ai_posture.inc"
 void AiInit(){
     AiBuddyNativeInit();
+    AiPostureNativeInit();
     aiOn=CreateConVar("sm_tactical_ai","0","Bounded AI perception and response presets",0,true,0.0,true,1.0);
     aiTier=CreateConVar("sm_tactical_ai_preset","6","Unified difficulty: original AB 0-3; enhanced 4-10",0,true,0.0,true,10.0);aiTier.SetBounds(ConVarBound_Lower,true,0.0);aiTier.SetBounds(ConVarBound_Upper,true,10.0);
     aiLayer=CreateConVar("sm_tactical_ai_layer","0");aiOriginalTheater=CreateConVar("sm_tactical_ai_original_theater","");aiBaseSupply=CreateConVar("sm_tactical_ai_supply_base","18");aiEnhancedSupply=CreateConVar("sm_tactical_ai_supply_enhanced","32");aiPlayerSupply=CreateConVar("sm_tactical_ai_supply_player","25");
@@ -158,6 +159,8 @@ public Action AiSound(int clients[MAXPLAYERS],int &numClients,char sample[PLATFO
 float AiYawDelta(float target,float current){float delta=target-current;while(delta>180.0)delta-=360.0;while(delta< -180.0)delta+=360.0;return delta;}
 public Action OnPlayerRunCmd(int client,int &buttons,int &impulse,float velocity[3],float angles[3],int &weapon){
     #if defined LOCAL_LAN_TESTING
+    if(AiQaFightInput(client,buttons,velocity,angles,weapon))return Plugin_Changed;
+    if(AiPostureQaInput(client,buttons,velocity))return Plugin_Changed;
     if(AiBuddyQaInput(client,buttons,velocity,angles))return Plugin_Changed;
     if(AiQaTargetCommand(client,buttons,velocity,angles,weapon))return Plugin_Changed;
     #endif
@@ -165,13 +168,14 @@ public Action OnPlayerRunCmd(int client,int &buttons,int &impulse,float velocity
     Action result=AiRunCommand(client,buttons,impulse,velocity,angles,weapon);
     if(AiCombatBot(client)&&IsPlayerAlive(client)&&aiOn.BoolValue&&AiLevel(client)>=4&&!AiBomber(client)){
         if(aiThrowState[client]==0&&AiIntelGun(client)&&(buttons&IN_ATTACK)&&!aiGunOwned[client]){if(!AiIntelAim(client,velocity,angles,buttons))buttons&=~IN_ATTACK;result=Plugin_Changed;}
-        if(AiPostureCommand(client,buttons))result=Plugin_Changed;
     }
+    if(client>0&&IsClientInGame(client)&&IsFakeClient(client)&&!Human(client)&&GetClientTeam(client)>=2&&IsPlayerAlive(client)&&AiPostureCommand(client,buttons))result=Plugin_Changed;
     #if defined LOCAL_LAN_TESTING
     if(AiBuddyQaPost(client,buttons,velocity))result=Plugin_Changed;
     if(AiQaTargetPost(client,buttons,velocity,weapon,angles))return Plugin_Changed;
     #endif
     if(result==Plugin_Changed&&AiCombatBot(client)&&IsPlayerAlive(client)&&GetEntityMoveType(client)==MOVETYPE_WALK)AiMotionButtons(buttons,velocity);
+    if(AiBuddy(client)&&!Human(client)&&IsPlayerAlive(client))ReplayMovement(client,velocity,angles[1]);
     return result;
 }
 Action AiRunCommand(int client,int &buttons,int &impulse,float velocity[3],float angles[3],int &weapon){

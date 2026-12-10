@@ -24,10 +24,10 @@ void AiBuddyRouteReset(int client){
 void AiBuddyTrailRecord(int player,float speed){
     float now=GetGameTime();if(speed>35.0)buddyMovingUntil[player]=now+0.35;
     if(now<buddyTrailNext[player]||(GetEntityFlags(player)&FL_ONGROUND)==0||GetEntityMoveType(player)!=MOVETYPE_WALK)return;
-    buddyTrailNext[player]=now+0.10;float feet[3];GetClientAbsOrigin(player,feet);int serial=buddyTrailSerial[player];
+    buddyTrailNext[player]=now+0.05;float feet[3];GetClientAbsOrigin(player,feet);int serial=buddyTrailSerial[player];
     if(serial>0){float distance=GetVectorDistance(feet,buddyTrail[player][serial%BUDDY_TRAIL]);
         if(distance>512.0){buddyTrailEpoch[player]++;buddyTrailSerial[player]=0;serial=0;}
-        else if(distance<48.0&&FloatAbs(feet[2]-buddyTrail[player][serial%BUDDY_TRAIL][2])<12.0)return;
+        else if(distance<18.0&&FloatAbs(feet[2]-buddyTrail[player][serial%BUDDY_TRAIL][2])<8.0)return;
     }
     serial++;buddyTrailSerial[player]=serial;buddyTrail[player][serial%BUDDY_TRAIL]=feet;
 }

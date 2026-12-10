@@ -16,7 +16,9 @@ bool AiCoverPlan(int bot,const float start[3],const float threat[3],const float 
             if(slot>=2){lateral*=0.7071;back=reach*0.7071;}if(slot==4){lateral=0.0;back=reach;}
             float candidate[3];candidate=start;candidate[0]+=-dy*lateral*side-dx*back;candidate[1]+=dx*lateral*side-dy*back;
             if(AiCoverRange(candidate,anchor)>384.0||AiCoverReserved(bot,candidate))continue;
-            bool crouch=false;if(!AiCoverBlocked(bot,candidate,threat,crouch)||!AiCoverWalk(bot,start,candidate))continue;
+            // Ground projection can change the height at a curb or stair.
+            // Judge protection at that final position, not at the old floor.
+            bool crouch=false;if(!AiCoverWalk(bot,start,candidate)||!AiCoverBlocked(bot,candidate,threat,crouch))continue;
             goal=candidate;duck=crouch;return true;
         }
     }return false;

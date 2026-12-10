@@ -243,6 +243,18 @@ Action AiCancelThrow(int bot,int &buttons,int &weapon){
     int restore=EntRefToEntIndex(aiReturnRef[bot]);if(restore<=MaxClients||!IsValidEntity(restore))restore=AiBestGun(bot);if(restore>MaxClients)weapon=restore;
     buttons&=~(IN_ATTACK|IN_ATTACK2);aiThrowState[bot]=0;aiThrowAfter[bot]=GetGameTime()+0.6;aiThrowWaitAt[bot]=0.0;aiThrowReadyUntil[bot]=0.0;aiThrowsAborted++;return Plugin_Changed;
 }
+int aiThrowSwitchBlocks;
+public Action AiThrowWeaponSwitch(int bot,int requested){
+    if(!AiCombatBot(bot)||Human(bot)||!IsPlayerAlive(bot))return Plugin_Continue;
+    int phase=aiThrowState[bot];if(phase!=1&&phase!=2&&phase!=3&&phase!=5)return Plugin_Continue;
+    int grenade=EntRefToEntIndex(aiThrowRef[bot]);
+    if(grenade<=MaxClients||!IsValidEntity(grenade)||requested==grenade||!AiGrenadeAmmo(bot,grenade)&&!AiGrenadePinned(grenade))return Plugin_Continue;
+    // Native weapon selection runs between usercmds. Repeatedly holstering an
+    // owned grenade restarts m_flNextAttack and can exhaust the draw timeout.
+    // Unprimed self-defense/follow cancellation still releases this ownership.
+    if(phase==1&&(AiThrowNeedsGun(bot)||AiBuddy(bot)&&!AiBuddyCanThrow(bot)))return Plugin_Continue;
+    aiThrowSwitchBlocks++;return Plugin_Handled;
+}
 // A primed grenade owns the command until release/animation completion. No
 // cover, follow, weapon switch or difficulty change can rotate/drop it mid-throw.
 bool AiFinishThrow(int bot,int &buttons,float velocity[3],float angles[3],int &weapon){
@@ -271,7 +283,7 @@ bool AiGrenadeCommand(int bot,int &buttons,float velocity[3],float angles[3],int
     float now=GetGameTime(),tier=AiTacticsTier(AiLevel(bot));int phase=aiThrowState[bot];
     if(phase==2||phase==3||phase==5)return AiFinishThrow(bot,buttons,velocity,angles,weapon);
     if(phase==4){int restore=EntRefToEntIndex(aiReturnRef[bot]);if(restore<=MaxClients||!IsValidEntity(restore))restore=AiBestGun(bot);if(restore>MaxClients)weapon=restore;buttons&=~(IN_ATTACK|IN_ATTACK2);if(now-aiThrowPhaseAt[bot]>0.30)aiThrowState[bot]=0;return true;}
-    if(!aiOn.BoolValue||AiLevel(bot)<4||!aiTce.BoolValue||!aiGrenades.BoolValue||!aiCounterclear.BoolValue||AiBuddy(bot)&&!AiBuddyCanThrow(bot)){if(phase>0){AiCancelThrow(bot,buttons,weapon);return true;}return false;}
+    if(!aiOn.BoolValue||AiLevel(bot)<4||!aiTce.BoolValue||!aiGrenades.BoolValue||!aiCounterclear.BoolValue||AiBuddy(bot)&&!AiBuddyCanThrow(bot)){if(phase>0){ReplayDecision(bot,"throw_cancel_policy_or_follow");AiCancelThrow(bot,buttons,weapon);return true;}return false;}
     if(AiThrowNeedsGun(bot)){aiThrowReadyUntil[bot]=0.0;aiThrowWaitAt[bot]=0.0;if(phase==1){aiThrowSelfDefense++;ReplayDecision(bot,"throw_cancel_self_defense");AiCancelThrow(bot,buttons,weapon);return true;}return false;}
     if(phase==0){
         if(now<aiThrowAfter[bot]||now<aiThrowPlanAfter[bot]||now>=aiContactUntil[bot]||now-aiContactSince[bot]<0.20||(buttons&(IN_JUMP|IN_RELOAD)))return false;
@@ -293,8 +305,8 @@ bool AiGrenadeCommand(int bot,int &buttons,float velocity[3],float angles[3],int
         aiFlankCount[bot]=0;aiFlankPending[bot]=false;aiRushUntil[bot]=0.0;if(aiSliceState[bot]>0)AiSliceEnd(bot,false);
     }
     int grenade=EntRefToEntIndex(aiThrowRef[bot]);
-    if(grenade<=MaxClients||!IsValidEntity(grenade)||now-aiThrowStarted[bot]>2.8){AiCancelThrow(bot,buttons,weapon);if(aiThrowState[bot]==5)return AiFinishThrow(bot,buttons,velocity,angles,weapon);return true;}
-    float aim[3];if(!AiThrowLaneFree(bot,aiThrowTarget[bot])||!AiPlanThrow(bot,aiThrowTarget[bot],aim)){AiCancelThrow(bot,buttons,weapon);if(aiThrowState[bot]==5)return AiFinishThrow(bot,buttons,velocity,angles,weapon);return true;}
+    if(grenade<=MaxClients||!IsValidEntity(grenade)||now-aiThrowStarted[bot]>2.8){ReplayDecision(bot,now-aiThrowStarted[bot]>2.8?"throw_cancel_timeout":"throw_cancel_missing_item");AiCancelThrow(bot,buttons,weapon);if(aiThrowState[bot]==5)return AiFinishThrow(bot,buttons,velocity,angles,weapon);return true;}
+    float aim[3];if(!AiThrowLaneFree(bot,aiThrowTarget[bot])||!AiPlanThrow(bot,aiThrowTarget[bot],aim)){ReplayDecision(bot,"throw_cancel_blocked_arc");AiCancelThrow(bot,buttons,weapon);if(aiThrowState[bot]==5)return AiFinishThrow(bot,buttons,velocity,angles,weapon);return true;}
     aiThrowAim[bot]=aim;velocity[0]=0.0;velocity[1]=0.0;buttons&=~(IN_ATTACK|IN_ATTACK2|IN_RELOAD|IN_JUMP|IN_SPEED|IN_RUN);weapon=GetEntPropEnt(bot,Prop_Send,"m_hActiveWeapon")==grenade?0:grenade;
     bool aligned=AiTurnTo(bot,angles,aim,300.0);
     if(GetEntPropEnt(bot,Prop_Send,"m_hActiveWeapon")==grenade&&aligned&&GetEntPropFloat(grenade,Prop_Send,"m_flNextPrimaryAttack")<=now&&GetEntPropFloat(bot,Prop_Data,"m_flNextAttack")<=now){

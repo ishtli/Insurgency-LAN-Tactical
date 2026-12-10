@@ -9,7 +9,15 @@ float AiBuddySector(int bot,int owner){
 bool AiBuddyCanThrow(int bot){
     float distance;int owner=AiBuddyOwner(bot,distance);if(owner==0)return false;
     float target[3],gap;bool lane;AiBuddyFormation(bot,owner,target,gap,lane);bool moving=GetGameTime()<buddyMovingUntil[owner];
-    int count=AiBuddyCount(owner);return AiBuddyThrowAllowed(AiBuddyMode(bot)==1,moving,AiBuddyRegroup(distance,gap,moving,lane),AiBuddyRank(bot)==count,count);
+    bool regroup=AiBuddyRegroup(distance,gap,moving,lane);
+    if(buddyNativeReady){
+        // The nearby planner may deliberately hold a reachable stair/cover
+        // position away from the ideal formation. Use that resolved station,
+        // not the obsolete formation gap, when allowing a stationary throw.
+        float feet[3],leader[3];GetClientAbsOrigin(bot,feet);GetClientAbsOrigin(owner,leader);
+        regroup=!buddyLocal[bot]||buddyRegrouping[bot]||distance>380.0||GetVectorDistance(feet,buddyRouteGoal[bot])>35.0||GetVectorDistance(leader,buddyLocalOwnerPos[bot])>80.0||AiBuddyStandingLane(bot,owner,feet,leader,moving);
+    }
+    int count=AiBuddyCount(owner);return AiBuddyThrowAllowed(AiBuddyMode(bot)==1,moving,regroup,AiBuddyRank(bot)==count,count);
 }
 void AiBuddyCoverFire(int bot,int &buttons,float velocity[3],float angles[3],int owner){
     float wx,wy;AiSliceWishWorld(angles[1],velocity[0],velocity[1],wx,wy);float still[3];

@@ -1,5 +1,21 @@
 # 更新记录 / Changelog
 
+## 1.0.5 / v1.0.5
+
+- 改善跨楼层和复杂转角跟随：组合原生导航、玩家实际路线与可通行选位，允许安全抄近路，不要求相同楼层或台阶。
+- 友军上限统一为 2 名；旧预设的 3 名自动迁移为 2 名。楼梯、窄路增加位置固定、等待有时限的通行站位。
+- 修复旧目标保留过久、楼梯边缘检查过严、到位后走回另一层及连续受阻推迟重新规划的问题。
+- 保留跟随和持枪掩护优先、后方射界、软避让、有限回退与玩家拾取保枪；扩展归队日志。
+- 探头窗口从实际起身后计时，选位检查真实开口和落脚高度；补充移动掩护、持道具掩护、后方接敌与低掩体的 Bot 对战验证。
+- 修复合法掩护站位仍被旧队形误差判作未归队、持续禁止友军投掷的问题，保留移动掩护和后卫留枪限制。
+- 修复原生选枪打断投掷、反复重置掏出计时的问题；实测完成语音提醒、拔销、真实释放和切回步枪，仍允许未拔销时切枪自保。
+- 双方 Bot 蹲起有确认延迟、最短保持时间和原生动作过渡；友军始终禁趴，敌方仅允许远距离稳定交火时使用原生趴伏。
+- 配套插件与 gamedata 成套升级、保留备份并在失败时恢复；启动前后检查导航、拾取和姿态接口，避免旧安装静默缺功能。
+- **友军 AI 尚未完成。** 既有射击分档和显示设置不变；本版姿态与探头修复同时影响双方。
+- [本版说明](docs/RELEASE_NOTES_1.0.5.md) · [验证记录](docs/VALIDATION_1.0.5.md)
+
+English: cap friendlies at two, migrate legacy profiles, add bounded passage waiting positions and improve multilevel regrouping without requiring matching floors. Rate-limit stance transitions, forbid friendly prone and restrict enemy prone to distant firefights. Upgrade and verify the plugin/gamedata pair with backups. Retain gun-cover priority and firearm pickup protection. **Friendly AI remains unfinished.**
+
 ## 1.0.4 / v1.0.4
 
 - 保留玩家拾取地上投掷物时不替换现有主、副武器的行为；正常配装确认仍可换装。

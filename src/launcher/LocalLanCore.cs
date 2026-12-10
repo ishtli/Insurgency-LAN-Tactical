@@ -183,7 +183,7 @@ public sealed class PlayPreset {
     public int Enemies, FriendlyBots;
     public override string ToString() { return Name; }
     public static PlayPreset[] All = {
-        new PlayPreset {Name="单人 + 3 个 AI 队友 · 10 敌人", Enemies=10, FriendlyBots=3},
+        new PlayPreset {Name="单人 + 2 个 AI 队友 · 10 敌人", Enemies=10, FriendlyBots=SessionProfile.MaxFriendlyBots},
         new PlayPreset {Name="2 人协作 · 15 敌人", Enemies=15, FriendlyBots=0},
         new PlayPreset {Name="3–4 人推进 · 25 敌人", Enemies=25, FriendlyBots=0},
         new PlayPreset {Name="35 Angry Bots · 35 敌人", Enemies=35, FriendlyBots=0}
@@ -229,7 +229,7 @@ public static class LanSession {
     public static string SessionDir(string root) { return Path.GetFullPath(Path.Combine(root, @"insurgency\custom\zz_codex_lan")); }
     public static string Rules(ModSpec mod, PlayPreset preset, int enemies, int difficulty, int maxRounds, bool friendlyFire, bool virtualLan=false) {
         if (mod.Theater.Length > 0 && !LocalContent.SafeToken(mod.Theater)) throw new ArgumentException("模组名称无效");
-        if (enemies < 1 || enemies > 40 || preset.FriendlyBots < 0 || preset.FriendlyBots > 3) throw new ArgumentException("人数超出范围");
+        if (enemies < 1 || enemies > 40 || preset.FriendlyBots < 0 || preset.FriendlyBots > SessionProfile.MaxFriendlyBots) throw new ArgumentException("人数超出范围");
         if (difficulty < 0 || difficulty > 3) throw new ArgumentException("AI 难度范围为 0–3");
         if (maxRounds < 1 || maxRounds > 100) throw new ArgumentException("最多尝试轮数范围为 1–100（包含首轮）");
         var b = new StringBuilder();

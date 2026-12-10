@@ -129,6 +129,18 @@
 		}
 		"Signatures"
 		{
+                        "Tactical_ResetStance"
+                        {
+                                "library" "server"
+                                "windows" "\x55\x8B\xEC\x83\xEC\x08\x56\x8B\xF1\x83\xBE\x8C\x02\x00\x00\x00\x57\x8D\xBE\x8C\x02\x00\x00"
+                                "linux" "@_ZN16CINSPlayerShared11ResetStanceEv"
+                        }
+                        "Tactical_SetCurrentStance"
+                        {
+                                "library" "server"
+                                "windows" "\x55\x8B\xEC\x51\x53\x8B\x5D\x08\x56\x57\x8B\xF9\x39\x9F\x90\x02\x00\x00\x8D\xB7\x90\x02\x00\x00"
+                                "linux" "@_ZN16CINSPlayerShared16SetCurrentStanceEiff"
+                        }
                         "Tactical_ClearMovementRequests"
                         {
                                 "library" "server"
