@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Web.Script.Serialization;
@@ -33,6 +34,12 @@ public static class ReplayTests {
         Check(ReplayAnalysis.AnalyzeFiles(new[]{path},DateTime.UtcNow.AddHours(-1))==0,"Unchanged logs were reanalyzed");File.Delete(r.JsonPath);Check(ReplayAnalysis.AnalyzeFiles(new[]{path},DateTime.UtcNow.AddHours(-1))==1,"Missing JSON review was not regenerated");
         string partial=Path.Combine(target,"partial.jsonl");File.WriteAllText(partial,String.Join("\n",rows.Take(rows.Length-1))+"\n"+new string('x',9000)+"\n{\"schema\":1,\"event\":",new UTF8Encoding(false));var pRead=ReplayAnalysis.Read(partial);Check(!pRead.Closed&&pRead.InvalidLines==2&&pRead.DamageEvents==2&&pRead.Warnings.Count>=2,"Partial or long lines prevented recovery");
         string bad=Path.Combine(target,"unrelated.jsonl");File.WriteAllText(bad,E("damage",0,"hp_loss",20));bool rejected=false;try{ReplayAnalysis.Read(bad);}catch(InvalidDataException){rejected=true;}Check(rejected,"Unrelated JSON was accepted as a replay");Check(ReplayAnalysis.AnalyzeFiles(new[]{bad,partial},DateTime.UtcNow.AddHours(-1))==1,"A bad log stopped review of subsequent files");
-        log.Add("PASS: offline JSONL review separates damage/pellets/sampled shots, retains fatal post-death damage, groups range/weapons, flags floor/angle clues, records config drift, filters identity/secrets, recovers interrupted and overlong lines, and skips fresh reports");
+        string segment=Path.Combine(target,"session-part1.jsonl"),segment2=Path.Combine(target,"session-part2.jsonl");
+        File.WriteAllLines(segment,new[]{E("session_start",200,"map","ministry_coop","build","1.0.2","session","qa-session","part",1,"testing",1),E("player_fire",201,"userid",2),E("actor_state",201,"userid",2,"human",1,"alive",1,"observer_mode",4),E("ai_decision",202,"team",3,"action","throw_cancel_self_defense"),E("grenade_thrown",203,"team",3),E("grenade_detonate",206,"team",3),E("death",207,"userid",8,"human_victim",0,"human_attacker",0),E("session_end",210,"reason","rotation")},new UTF8Encoding(false));
+        File.WriteAllLines(segment2,new[]{E("session_start",211,"map","ministry_coop","build","1.0.3","session","qa-session","part",2,"testing",1),E("actor_state",212,"team",3,"human",0),E("buddy_grenade_warning",213,"userid",5,"listeners",1),E("buddy_grenade_release",215,"userid",5,"lead_ms",1100,"warned",1),E("buddy_grenade_release",216,"userid",6,"lead_ms",100,"warned",0),E("squad_counters",217,"backoffs",2,"yield_frames",16),E("session_end",220,"reason","map_end")},new UTF8Encoding(false));
+        var squad=ReplayAnalysis.Read(segment2);Check(squad.FriendlyWarnings==1&&squad.FriendlyReleases==2&&squad.FriendlyWarningLate==1&&squad.Counters["squad_backoffs"]==2&&squad.Counters["squad_yield_frames"]==16&&squad.UnknownEvents==0,"Squad warnings, late release or recovery counters were lost");
+        var detailed=ReplayAnalysis.Read(segment);Check(detailed.Testing&&detailed.Part==1&&detailed.Kills==0&&detailed.HumanShots==1&&detailed.ActorSnapshots==1&&detailed.ObserverAnomalies==1&&detailed.GrenadesThrown==1&&detailed.GrenadeDetonations==1&&detailed.Decisions.Values.Sum()==1&&detailed.UnknownEvents==0,"AI telemetry or human kill attribution was lost");
+        string bundle=Path.Combine(target,"review-bundle.zip");Check(ReplayExport.Bundle(segment,bundle)==2,"Same-session rotated segments were not exported together");using(var zip=ZipFile.OpenRead(bundle)){Check(zip.Entries.Count==7&&zip.Entries.Count(e=>e.FullName.EndsWith(".jsonl"))==2&&zip.Entries.All(e=>!e.FullName.Contains("replay-fixture")&&!e.FullName.Contains("/")),"Replay bundle missing reports or included unrelated data");}Check(ReplayExport.Bundle(segment,bundle)==2,"Replacing exported replay bundle failed");
+        log.Add("PASS: offline JSONL review separates damage/pellets/sampled shots, retains fatal post-death damage, groups range/weapons, flags floor/angle clues, records config drift, filters identity/secrets, recovers interrupted and overlong lines, and skips fresh reports; AI state/decision and grenade events survive analysis; multi-part export includes only same-session raw logs and reports");
     }
 }

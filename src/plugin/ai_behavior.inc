@@ -2,7 +2,7 @@
 // Contacts come from emitted sound or native attacks; no hidden-player tracking.
 ConVar aiOn,aiTier,aiVision,aiHearing,aiCommunication,aiReaction,aiAim,aiTce,aiReload,aiGrenades;
 ConVar aiFovLimit,aiNoFriendly,aiProtectCache;
-ConVar aiLayer,aiOriginalTheater,aiBaseSupply,aiEnhancedSupply,aiSourceIdle,aiSourceHearing,aiSourceRadio,aiSourceReaction,aiSourceAimSpeed;
+ConVar aiLayer,aiOriginalTheater,aiBaseSupply,aiEnhancedSupply,aiPlayerSupply,aiSourceIdle,aiSourceHearing,aiSourceRadio,aiSourceReaction,aiSourceAimSpeed;
 bool aiFovBounded;float aiFovOriginalBound;
 float aiCombatUntil[MAXPLAYERS+1];
 float aiNativeFocusUntil[MAXPLAYERS+1];
@@ -27,10 +27,12 @@ ConVar aiNative[sizeof(aiNames)];
 char aiSaved[sizeof(aiNames)][64];
 #include "ai_response_policy.inc"
 #include "ai_tactics.inc"
+#include "ai_buddy.inc"
+#include "ai_posture.inc"
 void AiInit(){
     aiOn=CreateConVar("sm_tactical_ai","0","Bounded AI perception and response presets",0,true,0.0,true,1.0);
     aiTier=CreateConVar("sm_tactical_ai_preset","6","Unified difficulty: original AB 0-3; enhanced 4-10",0,true,0.0,true,10.0);aiTier.SetBounds(ConVarBound_Lower,true,0.0);aiTier.SetBounds(ConVarBound_Upper,true,10.0);
-    aiLayer=CreateConVar("sm_tactical_ai_layer","0");aiOriginalTheater=CreateConVar("sm_tactical_ai_original_theater","");aiBaseSupply=CreateConVar("sm_tactical_ai_supply_base","18");aiEnhancedSupply=CreateConVar("sm_tactical_ai_supply_enhanced","32");
+    aiLayer=CreateConVar("sm_tactical_ai_layer","0");aiOriginalTheater=CreateConVar("sm_tactical_ai_original_theater","");aiBaseSupply=CreateConVar("sm_tactical_ai_supply_base","18");aiEnhancedSupply=CreateConVar("sm_tactical_ai_supply_enhanced","32");aiPlayerSupply=CreateConVar("sm_tactical_ai_supply_player","25");
     aiSourceIdle=CreateConVar("sm_tactical_ai_source_idle","180","Bounded Workshop source value",0,true,160.0,true,180.0);aiSourceHearing=CreateConVar("sm_tactical_ai_source_hearing","4000","Bounded Workshop source value",0,true,3200.0,true,4000.0);aiSourceRadio=CreateConVar("sm_tactical_ai_source_radio","3200","Bounded Workshop source value",0,true,2300.0,true,3200.0);aiSourceReaction=CreateConVar("sm_tactical_ai_source_reaction","0.4","Workshop attack delay base; separate native multipliers apply",0,true,0.35,true,0.50);aiSourceAimSpeed=CreateConVar("sm_tactical_ai_source_aimspeed","1000","Bounded Workshop source value",0,true,945.0,true,1000.0);
     aiVision=CreateConVar("sm_tactical_ai_vision","1");aiHearing=CreateConVar("sm_tactical_ai_hearing","1");aiCommunication=CreateConVar("sm_tactical_ai_communication","1");aiReaction=CreateConVar("sm_tactical_ai_reaction","1");aiAim=CreateConVar("sm_tactical_ai_aim","1");
     aiTce=CreateConVar("sm_tactical_tce","0");aiReload=CreateConVar("sm_tactical_ai_reload","30","Reload when magazine remaining percentage falls below this",0,true,10.0,true,40.0);aiGrenades=CreateConVar("sm_tactical_ai_grenades","1");
@@ -43,6 +45,7 @@ void AiInit(){
     AiTacticsInit();RegAdminCmd("sm_tactical_ai_status",AiStatus,ADMFLAG_ROOT,"Report effective local AI configuration");
     #if defined LOCAL_LAN_TESTING
     RegServerCmd("sm_tactical_test_ai",AiQa);
+    RegServerCmd("sm_tactical_test_target",AiQaTarget);
     #endif
 }
 void AiRestore(){
@@ -61,25 +64,25 @@ void AiSet(const char[] name,float value){for(int i=0;i<sizeof(aiNames);i++)if(S
 public void AiChanged(ConVar c,const char[] oldValue,const char[] newValue){if(!aiQueued){aiQueued=true;RequestFrame(AiDeferred);}}
 public void AiDeferred(any unused){aiQueued=false;AiApply();}
 void AiApply(){
-    AiRestore();int level=aiTier.IntValue;FindConVar("ins_bot_difficulty").IntValue=level>3?3:level;float tier=AiBaseTier(level),elite=AiEliteTier(level),sense=AiTacticsTier(level);bool enhanced=level>=4;
+    AiRestore();int level=aiTier.IntValue;FindConVar("ins_bot_difficulty").IntValue=level>3?3:level;float tier=AiBaseTier(level),elite=tier,soft=AiGunSoftness(level),sense=AiTacticsTier(level);bool enhanced=level>=4;
     if(aiOn.BoolValue&&enhanced){
         if(aiVision.BoolValue){aiNative[0].SetBounds(ConVarBound_Upper,true,aiFovLimit.FloatValue);AiSet("bot_vis_fov_attack_base",100.0+(aiFovLimit.FloatValue-100.0)*sense);AiSet("bot_vis_fov_idle_base",160.0+(aiSourceIdle.FloatValue-160.0)*sense);AiSet("bot_silhouette_scan_frequency",AiResponseScan(sense)-0.025*sense);AiSet("bot_silhouette_readtime_fuzzy",AiResponseFuzzy(sense)-0.07*sense);AiSet("bot_silhouette_readtime_dark",AiResponseDark(sense)-0.30*sense);}
         if(aiHearing.BoolValue){AiSet("bot_hearing_grenade_hearing_range",3200.0+(aiSourceHearing.FloatValue-3200.0)*sense);}
         if(aiCommunication.BoolValue){AiSet("ins_bot_radio_range",2300.0+(aiSourceRadio.FloatValue-2300.0)*sense);AiSet("ins_bot_radio_range_blocked_fraction",0.35);AiSet("ins_bot_enemy_seen_notify_distance",800.0+1200.0*sense);AiSet("ins_bot_friendly_death_hearing_distance",150.0+150.0*sense);}
         if(aiReaction.BoolValue){
-            AiSet("bot_attackdelay_base",AiResponseShotBase(tier,aiSourceReaction.FloatValue)-0.13*elite);
+            AiSet("bot_attackdelay_base",AiResponseShotBase(tier,aiSourceReaction.FloatValue)-0.13*elite+0.30*soft);
             AiSet("bot_attackdelay_frac_difficulty_impossible",0.60);AiSet("bot_attackdelay_frac_hipfirerange",1.0-0.35*tier-0.15*elite);AiSet("bot_attackdelay_frac_desiredrange",1.0-0.15*elite);
             AiSet("bot_attackdelay_frac_maxrange",1.50);AiSet("bot_attackdelay_frac_outofrange",3.0);AiSet("bot_attackdelay_frac_outsidefov",2.0);
             AiSet("bot_attack_retarget_maxtime",0.55-0.35*tier-0.10*elite);AiSet("bot_attack_retarget_mintime",0.35-0.25*tier-0.05*elite);AiSet("bot_attack_burst_maxtime",0.9+0.35*tier+0.25*elite);AiSet("ins_bot_suppressing_fire_duration",2.2+0.8*tier+elite);
         }
         if(aiAim.BoolValue){AiSet("bot_aim_angularvelocity_base",945.0+(aiSourceAimSpeed.FloatValue-945.0)*tier+200.0*elite);AiSet("bot_aim_aimtracking_base",AiResponseTracking(tier)-0.14*elite);AiSet("bot_aim_attack_aimtolerance_frac_normal",0.98-0.06*tier-0.04*elite);AiSet("bot_recoil_multiplier",0.795-0.015*tier-0.08*elite);
-            AiSet("bot_targeting_noise_x_base",48.0-28.0*tier-14.0*elite);AiSet("bot_targeting_noise_y_base",48.0-28.0*tier-14.0*elite);AiSet("bot_targeting_noise_z_base",64.0-36.0*tier-18.0*elite);AiSet("bot_targeting_noise_x_base_solo",14.0-6.0*tier-5.0*elite);AiSet("bot_targeting_noise_y_base_solo",14.0-6.0*tier-5.0*elite);AiSet("bot_targeting_noise_z_base_solo",18.0-6.0*tier-7.0*elite);if(elite>0.0){AiSet("bot_targeting_noise_x_frac_maxrange",2.0-1.25*elite);AiSet("bot_targeting_noise_y_frac_maxrange",2.0-1.25*elite);AiSet("bot_targeting_noise_z_frac_maxrange",2.0-1.25*elite);}
+            AiSet("bot_targeting_noise_x_base",48.0-28.0*tier-14.0*elite+24.0*soft);AiSet("bot_targeting_noise_y_base",48.0-28.0*tier-14.0*elite+24.0*soft);AiSet("bot_targeting_noise_z_base",64.0-36.0*tier-18.0*elite);AiSet("bot_targeting_noise_x_base_solo",14.0-6.0*tier-5.0*elite+12.0*soft);AiSet("bot_targeting_noise_y_base_solo",14.0-6.0*tier-5.0*elite+12.0*soft);AiSet("bot_targeting_noise_z_base_solo",18.0-6.0*tier-7.0*elite);if(elite>0.0){AiSet("bot_targeting_noise_x_frac_maxrange",2.0-1.25*elite);AiSet("bot_targeting_noise_y_frac_maxrange",2.0-1.25*elite);AiSet("bot_targeting_noise_z_frac_maxrange",2.0-1.25*elite);}
         }
     }
     if(aiTce.BoolValue&&enhanced){AiSet("ins_bot_attack_reload_ratio",aiReload.FloatValue/100.0);AiSet("ins_bot_retreat_to_cover_range",300.0+100.0*sense);
         if(aiGrenades.BoolValue){AiSet("bot_grenade_think_time",0.16-0.12*sense);AiSet("ins_bot_max_grenade_range",1050.0+300.0*sense);}}
     LogMessage("AI_PRESET_APPLIED enabled=%d tier=%d nativeDifficulty=%d tce=%d cheats=%d",aiOn.BoolValue,aiTier.IntValue,FindConVar("ins_bot_difficulty").IntValue,aiTce.BoolValue,FindConVar("sv_cheats").IntValue);
-    if(enhanced)LogMessage("AI_GUN_GRADE level=%d strength=%.3f shared_tactics=1 reaction_10m_ms=%.0f reaction_30m_ms=%.0f burst_gap_30m_ms=%.0f",level,elite,AiEliteReaction(10.0,tier,elite)*1000.0,AiEliteReaction(30.0,tier,elite)*1000.0,AiRangeBurstGap(30.0,tier,elite)*1000.0);
+    if(enhanced)LogMessage("AI_GUN_GRADE level=%d strength=%.3f shared_tactics=1 reaction_10m_ms=%.0f reaction_30m_ms=%.0f burst_gap_30m_ms=%.0f",level,elite,AiGunReaction(10.0,level)*1000.0,AiGunReaction(30.0,level)*1000.0,AiGunBurstGap(30.0,level)*1000.0);
     LogMessage("AI_RESPONSE_EFFECTIVE tier=%d scan=%.3f fuzzy=%.3f dark=%.3f tracking=%.3f shot_base=%.3f",aiTier.IntValue,FindConVar("bot_silhouette_scan_frequency").FloatValue,FindConVar("bot_silhouette_readtime_fuzzy").FloatValue,FindConVar("bot_silhouette_readtime_dark").FloatValue,FindConVar("bot_aim_aimtracking_base").FloatValue,FindConVar("bot_attackdelay_base").FloatValue);
 }
 void AiKeepVote(){if(aiVotedTier>=0)aiTier.IntValue=aiVotedTier;}
@@ -93,36 +96,26 @@ void AiVoteDifficulty(int level){bool reload=aiLayer.BoolValue&&((aiTier.IntValu
 public Action AiReloadMap(Handle timer){char map[128];GetCurrentMap(map,sizeof(map));ServerCommand("changelevel %s checkpoint",map);return Plugin_Stop;}
 public Action AiStatus(int client,int args){
     ReplyToCommand(client,"AI enabled=%d tier=%d/%s nativeDifficulty=%d tce=%d cheats=%d",aiOn.BoolValue&&aiTier.IntValue>=4,aiTier.IntValue,aiLabels[aiTier.IntValue],FindConVar("ins_bot_difficulty").IntValue,aiTce.BoolValue&&aiTier.IntValue>=4,FindConVar("sv_cheats").IntValue);
-    ReplyToCommand(client,"shared_tactics=%d gun_strength=%.3f control_reaction_30m_ms=%.0f",aiTier.IntValue>=4,AiEliteTier(aiTier.IntValue),AiEliteReaction(30.0,AiBaseTier(aiTier.IntValue),AiEliteTier(aiTier.IntValue))*1000.0);
+    ReplyToCommand(client,"shared_tactics=%d gun_strength=%.3f control_reaction_30m_ms=%.0f friendly_tier=%d last_walk_reject=%d",aiTier.IntValue>=4,AiBaseTier(aiTier.IntValue),AiGunReaction(30.0,aiTier.IntValue)*1000.0,AiBuddyTier(aiTier.IntValue),aiWalkReject);
     float cap;aiNative[0].GetBounds(ConVarBound_Upper,cap);ReplyToCommand(client,"combat_fov_bound=%.1f sound_events=%d native_focus_frames=%d friendly_blocked=%d cache_blocked=%d",cap,aiHeardEvents,aiNativeFocusFrames,aiFriendlyBlocked,aiCacheBlocked);
     ReplyToCommand(client,"exact_hearing=%d team_reports=%d support_orders=%d support_plans=%d no_ammo=%d no_arc=%d ally_block=%d draw_cancel=%d",aiExactReports,aiTeamReports,aiSupportOrders,aiSupportPlans,aiThrowNoAmmo,aiThrowNoArc,aiThrowAllyBlocked,aiThrowDrawCancelled);
     ReplyToCommand(client,"active_counterclear=%d confirmed_throws=%d aborted_plans=%d corner_preaim=%d corner_frames=%d hearing_motion_throttle=none",aiCounterclear.BoolValue,aiThrowsConfirmed,aiThrowsAborted,aiCorner.BoolValue,aiCornerFrames);
-    ReplyToCommand(client,"buddy_tactics_tier=4 move_recoveries=%d grenade_rush=%d/%d/%d",aiMoveRecoveries,aiRushPlans,aiRushFrames,aiRushAborts);
+    ReplyToCommand(client,"buddy_tactics_tier=%d move_recoveries=%d grenade_rush=%d/%d/%d buddy_reports=%d/%d follow=%d lane_clear=%d warning=%d",AiBuddyTier(aiTier.IntValue),aiMoveRecoveries,aiRushPlans,aiRushFrames,aiRushAborts,buddySightReports,buddySoundReports,buddyFollowFrames,buddyLaneClears,buddyWarnings);
+    ReplyToCommand(client,"buddy_route_plans=%d blocked=%d detours=%d backoffs=%d moving_fire=%d rear_watch=%d warning_late=%d posture_changes=%d",buddyRoutePlans,buddyRouteBlocked,buddyDetours,buddyBackoffs,buddyMovingFire,buddyRearFrames,buddyWarningLate,aiPostureChanges);
     ReplyToCommand(client,"slice_plans=%d slice_completed=%d slice_aborted=%d",aiSlicePlans,aiSliceCompleted,aiSliceAborted);
     ReplyToCommand(client,"death_reports=%d flank_plans=%d flank_completed=%d",aiDeathReports,aiFlankPlans,aiFlankCompleted);
     char value[64];for(int i=0;i<sizeof(aiNames);i++){aiNative[i].GetString(value,sizeof(value));ReplyToCommand(client,"%s=%s",aiNames[i],value);}return Plugin_Handled;
 }
 
-void AiClientReset(int client){aiNativeFocusUntil[client]=0.0;aiCombatUntil[client]=0.0;aiBuddyLastMode[client]=-1;AiTacticsReset(client);}
-void AiMapReset(){AiPerceptionMapReset();aiGeometryPlanning=false;for(int i=0;i<sizeof(aiProjectileTeam);i++)aiProjectileTeam[i]=0;for(int i=1;i<=MaxClients;i++)AiClientReset(i);}
+void AiClientReset(int client){aiNativeFocusUntil[client]=0.0;aiCombatUntil[client]=0.0;aiBuddyLastMode[client]=-1;AiTacticsReset(client);AiBuddyReset(client);AiPostureReset(client);}
+void AiMapReset(){AiPerceptionMapReset();aiGeometryPlanning=false;for(int i=0;i<sizeof(aiProjectileTeam);i++){aiProjectileTeam[i]=0;aiGrenadeOwner[i]=0;aiGrenadeRef[i]=INVALID_ENT_REFERENCE;aiGrenadeAt[i]=0.0;}for(int i=1;i<=MaxClients;i++)AiClientReset(i);}
 public void OnClientPostAdminCheck(int client){AiClientReset(client);}
 public void OnEntityCreated(int entity,const char[] classname){AiEntityCreated(entity,classname);}
 bool AiEnemy(int client){return client>0&&client<=MaxClients&&IsClientInGame(client)&&IsFakeClient(client)&&GetClientTeam(client)==3;}
 bool AiBuddy(int client){return client>0&&client<=MaxClients&&IsClientInGame(client)&&IsFakeClient(client)&&GetClientTeam(client)==2&&buddySlot[client]>0;}
 bool AiCombatBot(int client){return AiEnemy(client)||AiBuddy(client);}
-int AiLevel(int bot){return AiBuddy(bot)?4:aiTier.IntValue;}
+int AiLevel(int bot){return AiBuddy(bot)?AiBuddyTier(aiTier.IntValue):aiTier.IntValue;}
 bool AiOpponent(int bot,int target){return AiCombatBot(bot)&&target>0&&target<=MaxClients&&IsClientInGame(target)&&GetClientTeam(target)==(GetClientTeam(bot)==2?3:2);}
-// A nearby human's active primary/secondary means assault support. During a
-// tool, grenade or knife action, the same buddy switches to gun overwatch.
-int AiBuddyMode(int bot){
-    if(!AiBuddy(bot))return 0;float feet[3];GetClientAbsOrigin(bot,feet);int mode;bool humanAlive;
-    for(int player=1;player<=MaxClients;player++)if(Human(player)&&IsPlayerAlive(player)){
-        humanAlive=true;float owner[3];GetClientAbsOrigin(player,owner);if(GetVectorDistance(feet,owner)>1200.0)continue;
-        int held=GetEntPropEnt(player,Prop_Send,"m_hActiveWeapon");
-        bool gun=held>MaxClients&&IsValidEntity(held)&&(held==GetPlayerWeaponSlot(player,0)||held==GetPlayerWeaponSlot(player,1));
-        if(!gun)return 2;mode=1;
-    }return mode>0?mode:(humanAlive?3:0);
-}
 bool AiEnemySource(int entity,int depth=0){
     if(entity>0&&entity<=MaxClients)return AiEnemy(entity);if(entity<=MaxClients||!IsValidEntity(entity)||depth>3)return false;
     if(entity<sizeof(aiProjectileTeam)&&aiProjectileTeam[entity]==3)return true;
@@ -130,7 +123,7 @@ bool AiEnemySource(int entity,int depth=0){
 }
 void AiEntityCreated(int entity,const char[] classname){
     if(StrEqual(classname,"env_particlesmokegrenade"))SDKHook(entity,SDKHook_SpawnPost,AiSmokeSpawned);
-    if(entity>0&&entity<sizeof(aiProjectileTeam))aiProjectileTeam[entity]=0;
+    if(entity>0&&entity<sizeof(aiProjectileTeam)){aiProjectileTeam[entity]=0;aiGrenadeOwner[entity]=0;}
     if(StrEqual(classname,"obj_weapon_cache"))SDKHook(entity,SDKHook_OnTakeDamage,AiCacheDamage);
     if(StrContains(classname,"grenade",false)!=-1||StrContains(classname,"projectile",false)!=-1||StrEqual(classname,"env_explosion"))SDKHook(entity,SDKHook_SpawnPost,AiProjectileSpawned);
 }
@@ -144,6 +137,7 @@ public bool AiSoundTrace(int entity,int mask,any ignored){return entity==0||enti
 void AiHearFootstep(int source,float volume){
     if(!aiOn.BoolValue||!aiHearing.BoolValue||source<1||source>MaxClients||!IsClientInGame(source)||!IsPlayerAlive(source)||volume<=0.05)return;
     float soundPos[3],exact[3],sourceEye[3];GetClientAbsOrigin(source,soundPos);exact=soundPos;GetClientEyePosition(source,sourceEye);exact[2]+=(sourceEye[2]-soundPos[2])*0.6;soundPos[2]+=32.0;int firstEnemy,firstBuddy;
+    AiBuddyHumanFootstep(source,soundPos,exact,volume);
     for(int bot=1;bot<=MaxClients;bot++)if(AiCombatBot(bot)&&AiOpponent(bot,source)&&IsPlayerAlive(bot)&&AiLevel(bot)>=4){
         float tier=AiTacticsTier(AiLevel(bot)),elite=tier,range=AiFootstepRange(550.0+350.0*tier,elite,aiFootstepMetres.FloatValue,volume);
         float eyes[3];GetClientEyePosition(bot,eyes);float distance=GetVectorDistance(eyes,soundPos);if(distance>range)continue;
@@ -162,28 +156,37 @@ public Action AiSound(int clients[MAXPLAYERS],int &numClients,char sample[PLATFO
 }
 float AiYawDelta(float target,float current){float delta=target-current;while(delta>180.0)delta-=360.0;while(delta< -180.0)delta+=360.0;return delta;}
 public Action OnPlayerRunCmd(int client,int &buttons,int &impulse,float velocity[3],float angles[3],int &weapon){
+    #if defined LOCAL_LAN_TESTING
+    if(AiBuddyQaInput(client,buttons,velocity,angles))return Plugin_Changed;
+    if(AiQaTargetCommand(client,buttons,velocity,angles,weapon))return Plugin_Changed;
+    #endif
+    aiGunOwned[client]=false;
+    Action result=AiRunCommand(client,buttons,impulse,velocity,angles,weapon);
+    if(AiCombatBot(client)&&IsPlayerAlive(client)&&aiOn.BoolValue&&AiLevel(client)>=4&&!AiBomber(client)){
+        if(aiThrowState[client]==0&&AiIntelGun(client)&&(buttons&IN_ATTACK)&&!aiGunOwned[client]){if(!AiIntelAim(client,velocity,angles,buttons))buttons&=~IN_ATTACK;result=Plugin_Changed;}
+        if(AiPostureCommand(client,buttons))result=Plugin_Changed;
+    }
+    #if defined LOCAL_LAN_TESTING
+    if(AiBuddyQaPost(client,buttons,velocity))result=Plugin_Changed;
+    if(AiQaTargetPost(client,buttons,velocity,weapon,angles))return Plugin_Changed;
+    #endif
+    if(result==Plugin_Changed&&AiCombatBot(client)&&IsPlayerAlive(client)&&GetEntityMoveType(client)==MOVETYPE_WALK)AiMotionButtons(buttons,velocity);
+    return result;
+}
+Action AiRunCommand(int client,int &buttons,int &impulse,float velocity[3],float angles[3],int &weapon){
+    if(Human(client)){AiBuddyHumanCommand(client,buttons,velocity,angles);return Plugin_Continue;}
     if(!AiCombatBot(client)||!IsPlayerAlive(client))return Plugin_Continue;
+    if(aiThrowState[client]>=2){AiGrenadeCommand(client,buttons,velocity,angles,weapon);return Plugin_Changed;}
     if(!aiOn.BoolValue||AiLevel(client)<4){AiSquadReset(client);if(aiSliceState[client]>0)AiSliceEnd(client,false);if(aiThrowState[client]!=0)return AiCancelThrow(client,buttons,weapon);return Plugin_Continue;}
     if(AiBomber(client))return Plugin_Continue;
     int buddyMode=AiBuddyMode(client);
-    if(AiBuddy(client)&&buddyMode!=aiBuddyLastMode[client]){LogMessage("AI_BUDDY_MODE bot=%d mode=%d tier=4",client,buddyMode);aiBuddyLastMode[client]=buddyMode;}
-    if(AiBuddy(client)&&(buddyMode==3||buddyMode==0)&&aiThrowState[client]>0)return AiCancelThrow(client,buttons,weapon);
-    if(AiBuddy(client)&&buddyMode==3)return Plugin_Continue; // far behind a living player: native sprint may catch up
-    if(AiBuddy(client)&&buddyMode==0)return AiNormalMove(client,buttons,velocity)?Plugin_Changed:Plugin_Continue;
-    if(GetGameTime()<aiMoveRecoverUntil[client]&&aiThrowState[client]==0){aiCoverState[client]=0;aiFlankCount[client]=0;aiFlankPending[client]=false;if(aiSliceState[client]>0)AiSliceEnd(client,false);return AiNormalMove(client,buttons,velocity)?Plugin_Changed:Plugin_Continue;}
-    bool normalChanged=AiNormalMove(client,buttons,velocity);AiVisionProbe(client,angles);
+    if(AiBuddy(client)&&buddyMode!=aiBuddyLastMode[client]){LogMessage("AI_BUDDY_MODE bot=%d mode=%d tier=%d",client,buddyMode,AiLevel(client));aiBuddyLastMode[client]=buddyMode;}
+    bool normalChanged=AiNormalMove(client,buttons,velocity);AiVisionProbe(client,angles);AiAimThreatProbe(client);
     float now=GetGameTime();bool focus=AiObserveNativeShot(client,buttons,angles);if(AiEnemy(client))AiBenchmarkFrame(client);
-    if(AiBuddy(client)&&buddyMode==2){
-        if(aiThrowState[client]>0)return AiCancelThrow(client,buttons,weapon);
-        if(aiSliceState[client]>0)AiSliceEnd(client,false);aiFlankCount[client]=0;aiFlankPending[client]=false;
-        int held=GetEntPropEnt(client,Prop_Send,"m_hActiveWeapon");
-        int primary=GetPlayerWeaponSlot(client,0),secondary=GetPlayerWeaponSlot(client,1);
-        bool drawGun=held!=primary&&held!=secondary;
-        if(drawGun){int gun=primary>MaxClients&&IsValidEntity(primary)?primary:secondary;if(gun>MaxClients&&IsValidEntity(gun))weapon=gun;else drawGun=false;}
-        if(AiCoverCommand(client,buttons,velocity,angles,weapon))return Plugin_Changed;
-        if(now<aiIntelUntil[client]){AiIntelAim(client,velocity,angles,buttons);velocity[0]=0.0;velocity[1]=0.0;buttons&=~(IN_SPEED|IN_RUN|IN_JUMP);return Plugin_Changed;}
-        return normalChanged||drawGun?Plugin_Changed:Plugin_Continue;
-    }
+    if(aiThrowState[client]==1){AiGrenadeCommand(client,buttons,velocity,angles,weapon);return Plugin_Changed;}
+    if(AiNativeGrenadeCommand(client,buttons,velocity,angles,weapon))return Plugin_Changed;
+    if(AiBuddy(client)){AiBuddyCommand(client,buttons,velocity,angles,weapon);return Plugin_Changed;}
+    if(AiRecoveryCommand(client,buttons,velocity,angles))return Plugin_Changed;
     if(AiEnemy(client)&&AiRushCommand(client,buttons,velocity,angles)){if(aiSliceState[client]>0)AiSliceEnd(client,false);AiIntelAim(client,velocity,angles,buttons);return Plugin_Changed;}
     if(AiCoverCommand(client,buttons,velocity,angles,weapon)){if(aiSliceState[client]>0)AiSliceEnd(client,false);aiFlankCount[client]=0;aiFlankPending[client]=false;return Plugin_Changed;}
     if(aiThrowState[client]>0){if(aiThrowState[client]==1&&AiThrowMayCancel(client))return AiCancelThrow(client,buttons,weapon);if(AiGrenadeCommand(client,buttons,velocity,angles,weapon))return Plugin_Changed;}
@@ -204,7 +207,7 @@ public Action OnPlayerRunCmd(int client,int &buttons,int &impulse,float velocity
     if(AiCornerCommand(client,velocity,angles,buttons)){AiIntelAim(client,velocity,angles,buttons);return Plugin_Changed;}
     if(AiIntelAim(client,velocity,angles,buttons))return Plugin_Changed;return normalChanged?Plugin_Changed:Plugin_Continue;
 }
-void AiLogStats(){LogMessage("AI_COORD_TOTALS exact_hearing=%d team_reports=%d support_orders=%d support_plans=%d no_ammo=%d no_arc=%d ally_block=%d draw_cancel=%d",aiExactReports,aiTeamReports,aiSupportOrders,aiSupportPlans,aiThrowNoAmmo,aiThrowNoArc,aiThrowAllyBlocked,aiThrowDrawCancelled);LogMessage("AI_DEFENSE_TOTALS cover_plans=%d arrived=%d evades=%d peeks=%d aborts=%d ray_alerts=%d hits=%d fast_sights=%d sprint_blocks=%d",aiCoverPlans,aiCoverArrived,aiCoverEvades,aiCoverPeeks,aiCoverAborts,aiCoverShotAlerts,aiCoverHitAlerts,aiVisionReports,aiSprintBlocked);LogMessage("AI_ELITE_TOTALS prediction_frames=%d controlled_frames=%d brake_frames=%d near_frames=%d near_plans=%d",aiPredictionFrames,aiEliteFrames,aiBrakeFrames,aiNearFrames,aiNearPlans);LogMessage("AI_HELPER_TOTALS native_focus_frames=%d hearing=%d forced_look=off slice=%d/%d/%d flank=%d/%d death_reports=%d throws=%d aborted_throws=%d",aiNativeFocusFrames,aiHeardEvents,aiSlicePlans,aiSliceCompleted,aiSliceAborted,aiFlankPlans,aiFlankCompleted,aiDeathReports,aiThrowsConfirmed,aiThrowsAborted);LogMessage("AI_INTEL_TOTALS sight=%d gunshot=%d aim_frames=%d fire_frames=%d audio_fallback=%d rifle_pass=%d rifle_fail=%d distant_aimed_shots=%d",aiIntelSightReports,aiIntelShotReports,aiIntelAimFrames,aiIntelFireFrames,aiIntelAudioFallbacks,aiBenchPass,aiBenchFail,aiBenchFarShots);}
+void AiLogStats(){LogMessage("AI_COORD_TOTALS exact_hearing=%d team_reports=%d support_orders=%d support_plans=%d no_ammo=%d no_arc=%d ally_block=%d draw_cancel=%d",aiExactReports,aiTeamReports,aiSupportOrders,aiSupportPlans,aiThrowNoAmmo,aiThrowNoArc,aiThrowAllyBlocked,aiThrowDrawCancelled);LogMessage("AI_DEFENSE_TOTALS cover_plans=%d arrived=%d evades=%d peeks=%d aborts=%d ray_alerts=%d hits=%d fast_sights=%d sprint_blocks=%d",aiCoverPlans,aiCoverArrived,aiCoverEvades,aiCoverPeeks,aiCoverAborts,aiCoverShotAlerts,aiCoverHitAlerts,aiVisionReports,aiSprintBlocked);LogMessage("AI_ELITE_TOTALS prediction_frames=%d controlled_frames=%d brake_frames=%d near_frames=%d near_plans=%d",aiPredictionFrames,aiEliteFrames,aiBrakeFrames,aiNearFrames,aiNearPlans);LogMessage("AI_HELPER_TOTALS native_focus_frames=%d hearing=%d forced_look=off slice=%d/%d/%d flank=%d/%d death_reports=%d throws=%d aborted_throws=%d",aiNativeFocusFrames,aiHeardEvents,aiSlicePlans,aiSliceCompleted,aiSliceAborted,aiFlankPlans,aiFlankCompleted,aiDeathReports,aiThrowsConfirmed,aiThrowsAborted);LogMessage("AI_INTEL_TOTALS sight=%d gunshot=%d aim_frames=%d fire_frames=%d audio_fallback=%d rifle_pass=%d rifle_fail=%d distant_aimed_shots=%d",aiIntelSightReports,aiIntelShotReports,aiIntelAimFrames,aiIntelFireFrames,aiIntelAudioFallbacks,aiBenchPass,aiBenchFail,aiBenchFarShots);LogMessage("AI_BUDDY_TOTALS human_sight=%d human_sound=%d follow_frames=%d lane_clear=%d grenade_warning=%d",buddySightReports,buddySoundReports,buddyFollowFrames,buddyLaneClears,buddyWarnings);}
 #if defined LOCAL_LAN_TESTING
 #include "ai_behavior_qa.inc"
 #endif

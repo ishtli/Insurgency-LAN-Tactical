@@ -1,0 +1,132 @@
+// Isolated, headless tests only. No real clients accepted; never in production.
+float buddyQaUntil,buddyQaStarted,buddyQaSampleAt,buddyQaPoints[3][3],buddyQaInitial[MAXPLAYERS+1][3];
+int buddyQaStep,buddyQaSamples,buddyQaMoving,buddyQaFar,buddyQaCrouched,buddyQaProne;bool buddyQaCorner;
+int buddyQaUsers[MAXPLAYERS+1];bool buddyQaInterrupted;
+bool buddyQaStall;int buddyQaBackoffBase;
+int buddyQaThrowBot,buddyQaThrowBase,buddyQaWarnBase;float buddyQaThrowUntil;
+float buddyQaLastPos[MAXPLAYERS+1][3],buddyQaTravel[MAXPLAYERS+1];
+bool AiBuddyQaInput(int client,int &buttons,float velocity[3],float angles[3]){
+    if(GetGameTime()<buddyQaThrowUntil&&client!=buddyQaThrowBot){buttons=0;velocity[0]=0.0;velocity[1]=0.0;return true;}
+    if(buddyQaUntil<=0.0||GetGameTime()>=buddyQaUntil)return false;
+    if(client==buddyQaLeader&&GetClientUserId(client)!=buddyQaUsers[client]){buddyQaInterrupted=true;return false;}
+    if(AiEnemy(client)){buttons=0;velocity[0]=0.0;velocity[1]=0.0;return true;}
+    if(client!=buddyQaLeader)return false;
+    buttons=0;velocity[0]=0.0;velocity[1]=0.0;
+    if(buddyQaStep<3){float pos[3];GetClientAbsOrigin(client,pos);float dx=buddyQaPoints[buddyQaStep][0]-pos[0],dy=buddyQaPoints[buddyQaStep][1]-pos[1],distance=SquareRoot(dx*dx+dy*dy);
+        if(distance<28.0)buddyQaStep++;else{angles[0]=0.0;angles[1]=RadToDeg(ArcTangent2(dy,dx));velocity[0]=200.0;buttons=IN_FORWARD;}
+    }
+    if(GetGameTime()>=buddyQaSampleAt){buddyQaSampleAt=GetGameTime()+0.25;
+        for(int bot=1;bot<=MaxClients;bot++)if(AiBuddy(bot)&&bot!=client&&IsPlayerAlive(bot)){
+            float distance;AiBuddyOwner(bot,distance);float speed[3];GetEntPropVector(bot,Prop_Data,"m_vecAbsVelocity",speed);buddyQaSamples++;if(GetVectorLength(speed)>30.0)buddyQaMoving++;if(distance>650.0)buddyQaFar++;
+            int stance=AiStance(bot);if(stance==1)buddyQaCrouched++;if(stance==2)buddyQaProne++;
+            float pos[3];GetClientAbsOrigin(bot,pos);float step=GetVectorDistance(pos,buddyQaLastPos[bot]);if(step<150.0)buddyQaTravel[bot]+=step;else buddyQaInterrupted=true;buddyQaLastPos[bot]=pos;
+        }
+    }
+    return false;
+}
+public Action AiBuddyQaEnd(Handle timer){
+    if(buddyQaUntil==0.0)return Plugin_Stop;buddyQaUntil=0.0;int failed;
+    AiQaCheck(!buddyQaInterrupted&&buddyQaStep==3,"same scripted leader physically completed both route legs",failed);
+    for(int bot=1;bot<=MaxClients;bot++)if(AiBuddy(bot)&&bot!=buddyQaLeader&&IsPlayerAlive(bot)){
+        float pos[3],distance;GetClientAbsOrigin(bot,pos);AiBuddyOwner(bot,distance);float moved=GetVectorDistance(pos,buddyQaInitial[bot]);
+        PrintToServer("AI_QA_BUDDY actor=%d distance=%.1f travelled=%.1f cursor=%d",bot,distance,moved,buddyRouteCursor[bot]);
+        LogMessage("AI_QA_BUDDY_ACTOR actor=%d distance=%.1f displacement=%.1f cumulative=%.1f cursor=%d same_actor=%d",bot,distance,moved,buddyQaTravel[bot],buddyRouteCursor[bot],GetClientUserId(bot)==buddyQaUsers[bot]);
+        AiQaCheck(GetClientUserId(bot)==buddyQaUsers[bot]&&distance<600.0&&buddyQaTravel[bot]>300.0,"same follower physically travelled and caught the leader",failed);
+    }
+    AiQaCheck(buddyQaProne==0,"follow route never used prone",failed);
+    if(buddyQaStall)AiQaCheck(buddyBackoffs>buddyQaBackoffBase,"injected physical stall caused bounded backoff",failed);
+    PrintToServer("AI_QA_BUDDY_RESULT failed=%d corner=%d samples=%d moving=%d far=%d crouched=%d prone=%d",failed,buddyQaCorner,buddyQaSamples,buddyQaMoving,buddyQaFar,buddyQaCrouched,buddyQaProne);
+    LogMessage("AI_QA_BUDDY_RESULT failed=%d corner=%d samples=%d moving=%d far=%d crouched=%d prone=%d",failed,buddyQaCorner,buddyQaSamples,buddyQaMoving,buddyQaFar,buddyQaCrouched,buddyQaProne);
+    return Plugin_Stop;
+}
+void AiBuddyQaStart(bool stall=false){
+    if(FindConVar("hostport").IntValue!=27046)return;
+    int leader;for(int i=1;i<=MaxClients;i++)if(Human(i)&&IsFakeClient(i)&&IsPlayerAlive(i))leader=i;
+    if(leader==0){PrintToServer("AI_QA_BUDDY requires the isolated friendly fixture");return;}
+    buddyQaLeader=leader;float start[3],pivot[3],end[3],original[3];GetClientAbsOrigin(leader,original);bool found;
+    char map[64];GetCurrentMap(map,sizeof(map));
+    if(StrEqual(map,"contact_coop")){original[0]=1586.0;original[1]=945.0;original[2]=12.0;}
+    float firstLength=StrEqual(map,"ministry_coop")?420.0:600.0;
+    float secondLength=StrEqual(map,"ministry_coop")?350.0:450.0;
+    // Prefer a genuine occluded L-shaped route; retain an explicitly labelled
+    // open route if this spawn cannot provide one within the bounded search.
+    int objectives=FindEntityByClassname(-1,"ins_objective_resource"),pointCount=objectives>0?GetEntProp(objectives,Prop_Send,"m_iNumControlPoints"):0;
+    for(int source=0;source<=MaxClients+pointCount*9&&!found;source++){
+    if(source>MaxClients){
+        int sample=source-MaxClients-1,point=sample/9,offset=sample%9;GetEntPropVector(objectives,Prop_Send,"m_vCPPositions",original,point);
+        if(offset>0){float yaw=float(offset-1)*FLOAT_PI/4.0;original[0]+=Cosine(yaw)*180.0;original[1]+=Sine(yaw)*180.0;}
+        float top[3],bottom[3];top=original;bottom=original;top[2]+=64.0;bottom[2]-=192.0;
+        Handle floor=TR_TraceRayFilterEx(top,bottom,MASK_PLAYERSOLID,RayType_EndPoint,AiSoundTrace);bool ground=TR_DidHit(floor)&&!TR_StartSolid(floor);if(ground)TR_GetEndPosition(original,floor);delete floor;if(!ground)continue;original[2]+=1.0;
+    }else if(source>0){if(!AiEnemy(source)||!IsPlayerAlive(source))continue;GetClientAbsOrigin(source,original);}
+    for(int pass=0;pass<2&&!found;pass++)for(int n=0;n<16&&!found;n++)for(int side=-1;side<=1&&!found;side+=2){
+        start=original;float angle=float(n)*FLOAT_PI/8.0;float fx=Cosine(angle),fy=Sine(angle);pivot=start;pivot[0]+=fx*firstLength;pivot[1]+=fy*firstLength;
+        aiGeometryPlanning=true;bool first=AiBuddyPath(leader,start,pivot);aiGeometryPlanning=false;if(!first)continue;
+        end=pivot;end[0]-=fy*float(side)*secondLength;end[1]+=fx*float(side)*secondLength;aiGeometryPlanning=true;bool second=AiBuddyPath(leader,pivot,end);aiGeometryPlanning=false;if(!second)continue;
+        float direct[3];direct=end;aiGeometryPlanning=true;bool shortcut=AiBuddyPath(leader,start,direct);aiGeometryPlanning=false;if(pass==0&&shortcut)continue;
+        buddyQaCorner=!shortcut;buddyQaPoints[0]=start;buddyQaPoints[1]=pivot;buddyQaPoints[2]=end;found=true;
+    }
+    }
+    if(!found){PrintToServer("AI_QA_BUDDY no safe two-leg route at this spawn");return;}
+    float zero[3];TeleportEntity(leader,start,NULL_VECTOR,zero);
+    buddyQaInterrupted=false;
+    for(int i=1;i<=MaxClients;i++)if(AiCombatBot(i)){AiClientReset(i);SetEntityHealth(i,10000);if(AiBuddy(i)&&i!=leader){
+        float candidate[3],safe[3];candidate=start;candidate[0]+=(pivot[0]-start[0])*float(buddySlot[i])*0.18;candidate[1]+=(pivot[1]-start[1])*float(buddySlot[i])*0.18;
+        aiGeometryPlanning=true;bool supported=AiBuddyPath(i,start,candidate);aiGeometryPlanning=false;
+        if(!supported||!SafePosition(candidate,i,safe)){PrintToServer("AI_QA_BUDDY fixture placement rejected actor=%d",i);return;}TeleportEntity(i,safe,NULL_VECTOR,zero);
+    }if(AiBuddy(i)){GetClientAbsOrigin(i,buddyQaInitial[i]);buddyQaUsers[i]=GetClientUserId(i);buddyQaLastPos[i]=buddyQaInitial[i];buddyQaTravel[i]=0.0;}}
+    buddyQaStarted=GetGameTime();buddyQaUntil=buddyQaStarted+18.0;buddyQaStep=1;buddyQaSampleAt=0.0;buddyQaSamples=0;buddyQaMoving=0;buddyQaFar=0;buddyQaCrouched=0;buddyQaProne=0;
+    buddyQaStall=stall;buddyQaBackoffBase=buddyBackoffs;
+    aiTier.IntValue=7;AiApply();PrintToServer("AI_QA_BUDDY_START corner=%d leader=%d first=%.0f %.0f second=%.0f %.0f",buddyQaCorner,leader,pivot[0],pivot[1],end[0],end[1]);CreateTimer(18.0,AiBuddyQaEnd,_,TIMER_FLAG_NO_MAPCHANGE);
+}
+bool AiBuddyQaPost(int bot,int &buttons,float velocity[3]){
+    float elapsed=GetGameTime()-buddyQaStarted;
+    if(buddyQaUntil<=0.0||!buddyQaStall||!AiBuddy(bot)||bot==buddyQaLeader||elapsed<3.0||elapsed>4.8)return false;
+    velocity[0]=0.0;velocity[1]=0.0;buttons&=~(IN_FORWARD|IN_BACK|IN_MOVELEFT|IN_MOVERIGHT|IN_SPEED|IN_RUN);return true;
+}
+void AiBuddyQaContracts(){
+    int failed,bot;for(int i=1;i<=MaxClients;i++)if(AiBuddy(i)&&!Human(i)&&IsPlayerAlive(i)){bot=i;break;}
+    if(bot==0){PrintToServer("AI_QA_BUDDY no non-leader friend");return;}
+    int before=aiTier.IntValue;for(int level=4;level<=10;level++){aiTier.IntValue=level;AiQaCheck(AiLevel(bot)==AiBuddyTier(level),"runtime friendly tier mapping",failed);}aiTier.IntValue=before;
+    float ownerDistance;int owner=AiBuddyOwner(bot,ownerDistance);
+    if(owner>0){
+        int held=GetEntPropEnt(owner,Prop_Send,"m_hActiveWeapon"),utility=AiFindGrenade(owner,700.0);
+        if(utility>MaxClients){SetEntPropEnt(owner,Prop_Send,"m_hActiveWeapon",utility);AiQaCheck(!AiBuddyCanThrow(bot),"utility-in-hands player forces gun cover",failed);SetEntPropEnt(owner,Prop_Send,"m_hActiveWeapon",held);}
+        buddyMovingUntil[owner]=GetGameTime()+0.3;AiQaCheck(!AiBuddyCanThrow(bot),"moving player forbids a new friendly throw",failed);buddyMovingUntil[owner]=0.0;
+        int rear;for(int i=1;i<=MaxClients;i++)if(AiBuddy(i)&&!Human(i)&&AiBuddyRank(i)==AiBuddyCount(owner))rear=i;
+        float face[3];GetClientEyeAngles(owner,face);if(rear>0)AiQaCheck(FloatAbs(AiYawDelta(AiBuddySector(rear,owner),face[1]))>170.0,"assigned rear guard watches behind player",failed);
+        float vel[3],angles[3],wx,wy;GetClientEyeAngles(bot,angles);vel[0]=150.0;AiSliceWishWorld(angles[1],vel[0],vel[1],wx,wy);int fireButtons;
+        AiBuddyCoverFire(bot,fireButtons,vel,angles,owner);float afterX,afterY;AiSliceWishWorld(angles[1],vel[0],vel[1],afterX,afterY);
+        AiQaCheck(FloatAbs(afterX-wx)<0.1&&FloatAbs(afterY-wy)<0.1,"gun-cover turning preserves the world movement vector",failed);
+    }else AiQaCheck(false,"squad contract has leader",failed);
+    int grenade=AiFindGrenade(bot,700.0);if(grenade>MaxClients){AiBuddyWarningBegin(bot,grenade);AiQaCheck(!AiBuddyWarningGate(bot,grenade),"warning cannot release immediately",failed);buddyWarnAt[bot]=GetGameTime()-0.81;AiQaCheck(AiBuddyWarningGate(bot,grenade),"available stock voice permits release after lead time",failed);buddyWarningDelivered[bot]=false;AiQaCheck(!AiBuddyWarningGate(bot,grenade),"missing warning blocks release despite elapsed time",failed);}else AiQaCheck(false,"friend grenade inventory",failed);
+    for(int i=0;i<4;i++)AiQaCheck(buddyVoiceReady[i],"stock warning asset resolves in server filesystem",failed);
+    int buttons=IN_DUCK;AiCoverReset(bot);int stance=AiStance(bot);AiSetDesiredStance(bot,2);AiPostureCommand(bot,buttons);AiQaCheck(AiStance(bot,true)==0&&AiStance(bot)==stance,"32-bit prone request rejected without modifying current stance",failed);
+    PrintToServer("AI_QA_BUDDY_CONTRACT_RESULT failed=%d",failed);
+}
+void AiBuddyQaThrow(){
+    int bot;for(int i=1;i<=MaxClients;i++)if(AiBuddy(i)&&!Human(i)&&IsPlayerAlive(i)&&AiBuddyCanThrow(i)){bot=i;break;}
+    if(bot==0){PrintToServer("AI_QA_BUDDY_THROW no stationary non-rear thrower available");return;}
+    AiClientReset(bot);float feet[3],target[3],landing[3],aim[3];GetClientAbsOrigin(bot,feet);bool found;
+    for(int n=0;n<16&&!found;n++){target=feet;target[0]+=Cosine(float(n)*FLOAT_PI/8.0)*700.0;target[1]+=Sine(float(n)*FLOAT_PI/8.0)*700.0;found=AiSelectThrow(bot,target,landing,aim,450.0,false);}
+    if(!found){PrintToServer("AI_QA_BUDDY_THROW no safe real arc");return;}
+    int grenade=AiFindGrenade(bot,700.0),gun=AiBestGun(bot);if(grenade<=MaxClients||gun<=MaxClients)return;
+    aiThrowTarget[bot]=landing;aiThrowAim[bot]=aim;aiThrowRef[bot]=EntIndexToEntRef(grenade);aiReturnRef[bot]=EntIndexToEntRef(gun);aiThrowStarted[bot]=GetGameTime();aiThrowPhaseAt[bot]=0.0;aiThrowState[bot]=1;
+    buddyQaThrowBot=bot;buddyQaThrowBase=aiThrowsConfirmed;buddyQaWarnBase=buddyWarnings;buddyQaThrowUntil=GetGameTime()+8.0;AiBuddyWarningBegin(bot,grenade);
+    CreateTimer(8.0,AiBuddyQaThrowEnd,_,TIMER_FLAG_NO_MAPCHANGE);PrintToServer("AI_QA_BUDDY_THROW_START bot=%d native_state=%d",bot,GameRules_GetProp("m_iGameState"));
+    CreateTimer(1.8,AiBuddyQaThrowInspect,GetClientUserId(bot),TIMER_FLAG_NO_MAPCHANGE);
+}
+public Action AiBuddyQaThrowInspect(Handle timer,any userid){
+    int bot=GetClientOfUserId(userid);if(bot==0)return Plugin_Stop;int item=GetEntPropEnt(bot,Prop_Send,"m_hActiveWeapon");
+    LogMessage("AI_QA_BUDDY_THROW_DETAIL phase=%d ready_in=%.3f weapon_in=%.3f pin=%d posture=%d/%d native_state=%d can_throw=%d",aiThrowState[bot],GetEntPropFloat(bot,Prop_Data,"m_flNextAttack")-GetGameTime(),item>MaxClients?GetEntPropFloat(item,Prop_Send,"m_flNextPrimaryAttack")-GetGameTime():-1.0,AiGrenadePinned(item),AiStance(bot),AiStance(bot,true),GameRules_GetProp("m_iGameState"),AiBuddyCanThrow(bot));return Plugin_Stop;
+}
+public Action AiBuddyQaThrowEnd(Handle timer){
+    buddyQaThrowUntil=0.0;LogMessage("AI_QA_BUDDY_THROW_RESULT confirmed=%d warnings=%d late=%d",aiThrowsConfirmed-buddyQaThrowBase,buddyWarnings-buddyQaWarnBase,buddyWarningLate);return Plugin_Stop;
+}
+void AiBuddyQaGeometry(){
+    int leader;for(int i=1;i<=MaxClients;i++)if(Human(i)&&IsFakeClient(i)&&IsPlayerAlive(i))leader=i;if(leader==0)return;
+    float feet[3],mins[3],maxs[3];GetClientAbsOrigin(leader,feet);GetClientMins(leader,mins);GetClientMaxs(leader,maxs);
+    PrintToServer("AI_QA_GEOMETRY feet=%.2f %.2f %.2f mins=%.0f %.0f %.0f maxs=%.0f %.0f %.0f flags=%d stance=%d",feet[0],feet[1],feet[2],mins[0],mins[1],mins[2],maxs[0],maxs[1],maxs[2],GetEntityFlags(leader),GetEntProp(leader,Prop_Send,"m_iCurrentStance"));
+    PrintToServer("AI_QA_STANCE current=%d desired=%d last=%d offset_current=%d offset_desired=%d",GetEntProp(leader,Prop_Send,"m_iCurrentStance"),GetEntProp(leader,Prop_Send,"m_iDesiredStance"),GetEntProp(leader,Prop_Send,"m_iLastStance"),GetEntSendPropOffs(leader,"m_iCurrentStance"),GetEntSendPropOffs(leader,"m_iDesiredStance"));
+    PrintToServer("AI_QA_STANCE actual_offset=%d raw_current=%d",GetEntSendPropOffs(leader,"m_iCurrentStance",true),GetEntData(leader,GetEntSendPropOffs(leader,"m_iCurrentStance",true),4));
+    for(int n=0;n<8;n++){float angle=float(n)*FLOAT_PI/4.0;for(int length=16;length<=256;length*=4){float goal[3];goal=feet;goal[0]+=Cosine(angle)*float(length);goal[1]+=Sine(angle)*float(length);aiGeometryPlanning=true;bool ok=AiBuddyPath(leader,feet,goal);aiGeometryPlanning=false;PrintToServer("AI_QA_GEOMETRY yaw=%d length=%d clear=%d floor_delta=%.1f reject=%d",n*45,length,ok,goal[2]-feet[2],aiWalkReject);}}
+}

@@ -4,7 +4,7 @@
 
 ### 从旧版升级
 
-结束旧房间后再打开新版。将自己旧版本的 `presets/` 复制到新版本可保留已保存设置，包括医疗包开关；若使用自定义服务端目录，确认新目录旁的 `server-path.txt` 仍指向本机正确位置。不要把这些个人文件提交到公开仓库。
+结束旧房间后再打开新版。将旧版本的 `presets/` 复制到新版本可保留公开的玩法设置；本版会统一开启必需依赖并重置隐藏 AI 参数。医疗包不再单独关闭。若使用自定义服务端目录，确认新版旁的 `server-path.txt` 仍指向正确位置。不要公开这些个人文件。
 
 ### 新机器
 
@@ -13,6 +13,8 @@
 默认服务端目录：`%LOCALAPPDATA%\InsurgencyLAN\server`。安装器把实际目录写入启动器同目录的 `server-path.txt`。不要分享这个本机配置文件。
 
 安装器跳过已经存在的 SourceMod / Metamod 运行时；替换本项目插件和 gamedata 前会保存备份。若该目录的服务器正在运行，会中止安装。缺件、下载校验失败或 SteamCMD 未完成时不会报告安装成功。
+
+另须安装 [兼容的 Lua Health Kit](DEPENDENCIES.md) 到服务端插件目录。本版将医疗包设为必需项，但首次安装器和公开 ZIP 不包含该外部插件。完成运行时安装后，还应在启动器确认四项工坊及医疗依赖齐备。
 
 ### 已有服务端 / 自定义目录
 
@@ -43,13 +45,15 @@
 
 ## English
 
-When upgrading, close the old room first. Copy your previous `presets/` folder to retain saved settings, including optional medical support. Verify any custom `server-path.txt` locally; do not publish personal configuration files.
+When upgrading, close the old room first. Copy your previous `presets/` folder to retain exposed gameplay settings. This version normalizes required dependencies and hidden AI parameters; medical support stays enabled. Verify any custom `server-path.txt` locally; do not publish it.
 
 Extract the complete Windows release. `SetupServer.cmd` prompts before downloading official server/runtime files, verifies pinned archive hashes and installs the project plugins. Default server folder: `%LOCALAPPDATA%\InsurgencyLAN\server`. It starts no game or server process and does not modify antivirus/firewall settings.
 
 For an existing server, put its root directory in a one-line `server-path.txt` next to the launcher. Relative paths are resolved against the launcher folder. `INSURGENCY_LAN_SERVER_ROOT` overrides that file; a recognized legacy D-drive installation is used only when no explicit setting exists. Restart the launcher after changing its location.
 
 The setup script preserves existing runtimes, backs up replaced project plugins/gamedata and refuses to update a running server. Advanced options: `-SkipServerDownload` for an installed Valve server; `-ValidateOnly` for a read-only prerequisite check.
+
+Install the compatible external Lua Health Kit separately as described in [DEPENDENCIES.md](DEPENDENCIES.md). It is mandatory but not fetched or bundled. Check Workshop and medical readiness in the launcher after runtime setup.
 
 The CMD wrapper's execution-policy argument is process-local. Review its source and the official URLs/hashes in `dependencies.json`. Do not bypass a failed hash check or disable antivirus to install it.
 

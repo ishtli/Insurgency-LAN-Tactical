@@ -38,26 +38,26 @@ public sealed class ModuleSpec {
     public override string ToString(){return Name;}
     public static readonly ModuleSpec[] All={
         new ModuleSpec {Id="armory35",Name="35AB · 现代武器",Version="工坊公开版 · 859127166",WorkshopId="859127166",Source="https://steamcommunity.com/sharedfiles/filedetails/?id=859127166",DefaultEnabled=true,
-            Description="AgentDelta 的 The Armory: Expanded - 35 Angry Bots Version。公开资源包中含 CCSG 使用的 12 人现代医护／自爆兵剧本。关闭后使用原版装备。",
+            Description="AgentDelta 的 The Armory: Expanded - 35 Angry Bots Version。公开资源包中含 CCSG 使用的 12 人现代医护／自爆兵剧本。本版固定启用并检测原作者依赖。",
             Evidence="剧本名称与 CCSG 公开查询一致；服务器私人插件配置未公开，不能视为完整克隆。",
-            Settings=new[]{SettingSpec.Choice("slots","剧本人数容量","12",new[]{"8","12"},new[]{"8 人剧本","12 人剧本 · CCSG 同款容量"},"这是装备职业槽位容量；人类人数和敌人数在开局页独立设置。"),SettingSpec.Number("supply","玩家装备点数",25,0,100,"CCSG 实际加入时显示 25 点；对本次开局生效。"),SettingSpec.Number("botSupply","敌人装备点数",18,0,100,"决定 bot 可配置装备点数。")}},
+            Settings=new[]{SettingSpec.Choice("slots","剧本人数容量","12",new[]{"8","12"},new[]{"8 人剧本","12 人剧本 · CCSG 同款容量"},"这是装备职业槽位容量；人类人数和敌人数在开局页独立设置。"),SettingSpec.Number("supply","玩家装备点数",25,0,100,"CCSG 实际加入时显示 25 点；玩家与友军 Bot 按这个数值配给。"),SettingSpec.Number("botSupply","敌人装备点数",18,0,100,"原版 0–3 档的敌人补给；友军出生后单独按玩家点数调整。")}},
         new ModuleSpec {Id="aiperception",Name="AI · 4–10 档感知增强",Version="读取工坊配置 · 0–3 保留原版",WorkshopId="3754471128",Source="https://steamcommunity.com/sharedfiles/filedetails/?id=3754471128",DefaultEnabled=true,ServerPlugin=true,
-            Description="开局页与投票统一选择 0–10。0–3 使用原版 AB AI；4–10 以原版最高难度 3 为基础逐步增强，10 最强。敌人数独立；4–10 共用完整感知与战术能力，4–9 仅逐档放宽瞄准和开火；10 保留 0.9.2 参数。",
-            Evidence="已读取原始配置并核对本机 cvar；保持原生视线、遮挡、伤害和血量，不打开 sv_cheats。通用感知参数也影响 AI 队友。",
-            Settings=new[]{SettingSpec.Toggle("vision","改善视野与辨认",true,"只在难度 4–10 启用；遵守原生遮挡检测，暗处识别仍需时间。"),SettingSpec.Choice("fov","加强档快速警戒视野","120",new[]{"100","110","120"},new[]{"100° · 快速警戒","110° · 较宽警戒","120° · 宽域警戒"},"4–10 使用相同角度快速识别实际可见的胸部或头部；受烟雾和闪光影响。0–3 保留原版。"),SettingSpec.Toggle("hearing","脚步感知 / 合理听声",true,"按实际声音、距离和遮挡估计位置；高档可朝声音方向预瞄，安静时不随机扫头。"),SettingSpec.Toggle("communication","队友通报 / 无线电",true,"原生无线电按距离和遮挡衰减；4–10 档可另开全队暴露情报共享。"),SettingSpec.Toggle("reaction","降低开火延迟 / 加强压制",true,"4–9 逐步放宽开火响应和压制节奏；10 保留 0.9.2 参数。发现、瞄准、掏枪和真实武器射速仍另计。"),SettingSpec.Toggle("aim","枪法与目标跟踪",true,"4–9 逐步增加瞄准误差与跟踪延迟；10 保留 0.9.2 参数，保留真实子弹与散布。")}},
+            Description="开局页与投票统一选择 0–10。0–3 使用原版 AB AI；4–10 以原版最高难度 3 为基础逐步增强，10 最强。敌人数独立；4–10 共用完整感知与战术能力，4–9 逐档放宽枪法、投掷精度和前压节奏；10 为 impossible。",
+            Evidence="已读取原始配置并核对本机 cvar；保持原生视线、遮挡、伤害和血量，不打开 sv_cheats。通用感知参数也影响 AI 队友；友军还接收玩家实际视线与近距听声的短时位置快照。",
+            Settings=new[]{SettingSpec.Toggle("vision","改善视野与辨认",true,"只在难度 4–10 启用；遵守原生遮挡检测，暗处识别仍需时间。"),SettingSpec.Choice("fov","加强档快速警戒视野","120",new[]{"100","110","120"},new[]{"100° · 快速警戒","110° · 较宽警戒","120° · 宽域警戒"},"4–10 使用相同角度快速识别实际可见的胸部或头部；受烟雾和闪光影响。0–3 保留原版。"),SettingSpec.Toggle("hearing","脚步感知 / 合理听声",true,"按实际声音、距离和遮挡估计位置；高档可朝声音方向预瞄，安静时不随机扫头。"),SettingSpec.Toggle("communication","队友通报 / 无线电",true,"原生无线电按距离和遮挡衰减；4–10 档可另开全队暴露情报共享。"),SettingSpec.Toggle("reaction","降低开火延迟 / 加强压制",true,"4–9 逐步放宽开火响应和压制节奏；10 使用本版最强执行档。发现、瞄准、掏枪和真实武器射速仍另计。"),SettingSpec.Toggle("aim","枪法与目标跟踪",true,"4–9 逐步增加瞄准误差与跟踪延迟；10 使用本版最强执行档，保留真实子弹与散布。")}},
         new ModuleSpec {Id="br1loadout",Name="BR.1 · 敌方战术配装",Version="读取工坊配装 · 本地适配",WorkshopId="1494536195",Source="https://steamcommunity.com/sharedfiles/filedetails/?id=1494536195",DefaultEnabled=true,
-            Description="基于公开 35AB 的敌方配装层：补充霰弹枪兵、Spectre / Galil SAR / L1A1 等已有武器，并给突击角色配闪光、破片和烟雾。玩家及 AI 队友职业保留。",
+            Description="基于公开 35AB 的敌方配装层：补充霰弹枪兵、Spectre / Galil SAR / L1A1 等已有武器，并给突击角色配闪光和破片。安全阵营沿用原职业槽位，默认购买顺序优先投掷物与护甲。",
             Evidence="使用现有 35AB 素材；借鉴 BR.1 快速换弹、切枪及敌方配装。不引入其除颤器、护甲抗性或全局引信改动。切换配装需重新开局。",
-            Settings=new[]{SettingSpec.Number("supply","敌人配装点数",32,24,60,"启用此配装时覆盖 35AB 基础敌人点数，供主武器、配件和投掷物使用。"),SettingSpec.Number("grenades","每名敌人投掷物目标上限",4,1,6,"突击角色优先闪光 / 破片 / 烟雾；其他角色优先破片 / 烟雾 / 燃烧瓶。实际数量受装备容量和点数约束。"),SettingSpec.Number("flashes","敌人闪光弹目标数量",2,1,3,"优先给非自爆兵配两枚闪光，再保留破片等装备；受总投掷物上限、装备容量和点数约束。"),SettingSpec.Toggle("quickReload","敌人快速换弹配件",true,"复用 35AB 已有快速换弹升级。"),SettingSpec.Toggle("sling","敌人战术枪带",true,"复用 35AB 已有切枪升级。")}},
+            Settings=new[]{SettingSpec.Number("supply","敌人配装点数",32,24,60,"加强档敌人补给，默认 32；友军出生后单独调整为玩家点数。"),SettingSpec.Number("grenades","每名敌人投掷物目标上限",4,1,6,"普通敌人优先闪光与破片，避免第三种投掷物挤占原生装备槽。实际数量受装备容量和点数约束。"),SettingSpec.Number("flashes","敌人闪光弹目标数量",2,1,3,"优先给非自爆兵配两枚闪光，再保留破片等装备；受总投掷物上限、装备容量和点数约束。"),SettingSpec.Toggle("quickReload","敌人快速换弹配件",true,"复用 35AB 已有快速换弹升级。"),SettingSpec.Toggle("sling","敌人战术枪带",true,"复用 35AB 已有切枪升级。")}},
         new ModuleSpec {Id="tcebehavior",Name="TCE · 接敌与战斗行为",Version="读取工坊行为定义 · 本地适配",WorkshopId="2752265980",Source="https://steamcommunity.com/sharedfiles/filedetails/?id=2752265980",DefaultEnabled=true,ServerPlugin=true,
             Description="复用 TCE 的武器分类思路，让敌方冲锋枪更倾向近距接敌、精确射手使用狙击武器行为；调整换弹、寻找掩体和投掷节奏；加入本项目的暴露情报共享、投掷支援、分段侧移、阵亡通报和局部侧路规划。",
             Evidence="已读取 TCE 的 theater 和 playlist；仅迁移与当前 35AB 匹配的思路，不加载 TCE 整套玩家职业、武器或护甲。新增切角、阵亡学习和局部绕行为本项目源码；分类效果及实战配合仍需本机体验验证。",
-            Settings=new[]{SettingSpec.Toggle("closeExact","加强档近距听声精确定位",true,"仅在 Bot 实际听到脚步后，记录该声音发生时的精确位置；停止出声后只保留快照。"),SettingSpec.Number("closeExactMetres","近距精确听声范围（约米）",20,5,30,"仍须通过音量、距离和遮挡的听觉检查；不会持续读取安静玩家的位置。"),SettingSpec.Toggle("teamExposure","加强档全队共享暴露位置",true,"目视、实际听到的枪声及近距脚步快照向敌方全队通报；需要感知模块的队友通报与情报预瞄。"),SettingSpec.Toggle("teamNades","加强档交火小组投掷支援",true,"一名队友目视并实际开枪后，最多安排两名有真实投掷物的队友支援；优先掩体后准备，保留弹道及友军安全检查。"),SettingSpec.Toggle("closeSmg","冲锋枪敌人近距离接敌",true,"为敌人生成独立武器定义，借用原生手枪类接敌距离；玩家同款武器保留。重新开局生效。"),SettingSpec.Toggle("marksman","精确射手使用狙击行为",true,"精确射手的独立武器定义采用 sniper_rifle 分类，沿用原生瞄准与交战逻辑。重新开局生效。"),SettingSpec.Number("reload","换弹时剩余弹药百分比",30,10,40,"借鉴 TCE 的 30% 换弹阈值。"),SettingSpec.Toggle("grenades","适度加强投掷物使用",true,"4–10 共用当前 10 档的投掷节奏和范围；弹药与引信沿用原生。"),SettingSpec.Toggle("counterclear","主动投掷反清",true,"仅对真实脚步和目视、枪声或脚步形成的近期快照使用已有闪光 / 破片雷；按距离、弹道、队友间隔判断，原生动画消耗弹药。"),SettingSpec.Toggle("corner","分段切角（原生朝向）",true,"保留分段侧移与停顿，朝向交给原生 AI；不再强制转向墙沿。碰撞、落差、战斗或超时交还原生寻路。"),SettingSpec.Toggle("awareness","暴露位置共享 / 情报预瞄",true,"确认目视后向发现者附近队友共享位置快照；枪声向合理听程传播。按报告预瞄及开火，安静隐蔽后不持续跟踪。"),SettingSpec.Number("shareMetres","目视共享范围上限（约米）",30,20,30,"4–10 均使用所设上限；关闭全队共享后按此半径通报。"),SettingSpec.Number("shotMetres","枪声听程上限（约米）",150,50,300,"再按实际声音音量、消音和遮挡减弱；缺少声音元数据时按所设最大听程回退，可缩小此上限。"),SettingSpec.Number("intelSeconds","基础位置快照保留（秒）",3,1,6,"4–10 统一采用基础值与高档记忆目标中的较大值。没有新报告就不更新真实位置，超时清除。"),SettingSpec.Toggle("prediction","4–10 档分档移动预判",true,"只根据两次以上目视 / 枪声快照估计横向移动；位置推算限时、限距并检查墙体，失去情报后不继续读玩家位置。"),SettingSpec.Number("predictionMs","预判时间上限（毫秒）",350,100,700,"4–9 逐档减小瞄准预判权重，10 保留现有预判；另受此时间上限和位移限制，没有新报告就不更新真实位置。"),SettingSpec.Toggle("eliteAim","4–10 档分档瞄准控制",true,"新鲜报告下对原生交火补充瞄准，同步真实开火视角、分档压枪、收步射击并加强短连发。4–9 逐档放宽瞄准误差、反应与连发间隔；10 保留 0.9.2 枪法参数，真实弹药、散布和伤害生效。"),SettingSpec.Toggle("nearClear","加强档近距听声先反清",true,"听到近处声音时先短暂停步、预瞄并优先尝试已有闪光 / 手雷，再谨慎推进；近处直接对视仍可自卫还击。投不出去会超时退回，不会凭空补雷。"),SettingSpec.Number("footstepMetres","高档响亮脚步听程（约米）",30,17,50,"4–10 使用同一听程；音量较低和墙体遮挡仍缩短范围，未启用近距精确定位时保留误差。"),SettingSpec.Number("memorySeconds","高档位置 / 听觉记忆目标（秒）",6,3,12,"4–10 统一保留目视 / 枪声和脚步记忆，默认 6 秒；不缩短更长的基础记忆。静音换位不会更新旧位置。"),SettingSpec.Toggle("defensiveCover","加强档掩体 / 避火优先",true,"受直射威胁时先找附近遮蔽物、侧移脱线；掩体后短暂探身或反清，移动中仍可还击。找不到安全路线时才就地稳枪。自爆兵不受此控制。"),SettingSpec.Number("coverRadius","附近掩体搜索范围",224,96,320,"Source 单位；只选可走、能挡住已知射线的近处位置，检查头部 / 胸部及肩部。保留原生碰撞和材质穿透。"),SettingSpec.Number("coverHoldMs","掩体后停留基准（毫秒）",1200,600,3000,"压制未结束时继续隐蔽；没有持续来火才短暂探身约 0.6 秒。"),SettingSpec.Toggle("noSprint","加强档禁用普通 AI 冲刺",true,"敌军及近处友军正常移动；友军落后存活玩家约 1200 游戏单位时可用原生冲刺追赶。自爆兵仍可冲刺。"),SettingSpec.Toggle("fastVision","加强档可见目标快速识别",true,"视野内胸部或头部无遮挡后快速建立目视报告，不必等枪口对准；烟雾与闪光保守阻挡，明暗识别仍需实测。"),SettingSpec.Toggle("deathNotice","队友阵亡通报 / 避免重复送死",true,"附近队友获得死亡瞬间的敌人方向；仅保留短时危险区域，不持续追踪玩家位置，并尝试投掷反清、避开阵亡路线。"),SettingSpec.Toggle("flank","阵亡后尝试侧翼 / 绕后",true,"至多两名附近未交火队友沿可走地形尝试侧路；路线受阻或交火时交还原生 AI。需要阵亡通报。"),SettingSpec.Number("deathRadius","附近阵亡通报范围",650,300,1200,"Source 单位；只通知范围内仍存活的敌方 bot。"),SettingSpec.Toggle("noFriendlyDamage","阻止敌方 AI 互伤",true,"只阻止敌方叛军 AI 对同阵营 AI 的伤害；玩家友伤设置另行保留。"),SettingSpec.Toggle("protectCache","阻止敌方 AI 炸毁任务目标",true,"按攻击者及投射物归属判断，保护弹药库不被敌方 AI 自己炸掉；玩家爆破照常。")}},
+            Settings=new[]{SettingSpec.Toggle("closeExact","加强档近距听声精确定位",true,"仅在 Bot 实际听到脚步后，记录该声音发生时的精确位置；停止出声后只保留快照。"),SettingSpec.Number("closeExactMetres","近距精确听声范围（约米）",20,5,30,"仍须通过音量、距离和遮挡的听觉检查；不会持续读取安静玩家的位置。"),SettingSpec.Toggle("teamExposure","加强档全队共享暴露位置",true,"目视、实际听到的枪声及近距脚步快照向敌方全队通报；需要感知模块的队友通报与情报预瞄。"),SettingSpec.Toggle("teamNades","加强档交火小组投掷支援",true,"一名队友目视并实际开枪后，最多安排两名有真实投掷物的队友支援；优先掩体后准备，保留弹道及友军安全检查。"),SettingSpec.Toggle("closeSmg","冲锋枪敌人近距离接敌",true,"为敌人生成独立武器定义，借用原生手枪类接敌距离；玩家同款武器保留。重新开局生效。"),SettingSpec.Toggle("marksman","精确射手使用狙击行为",true,"精确射手的独立武器定义采用 sniper_rifle 分类，沿用原生瞄准与交战逻辑。重新开局生效。"),SettingSpec.Number("reload","换弹时剩余弹药百分比",30,10,40,"借鉴 TCE 的 30% 换弹阈值。"),SettingSpec.Toggle("grenades","适度加强投掷物使用",true,"4–10 共用当前 10 档的投掷节奏和范围；弹药与引信沿用原生。"),SettingSpec.Toggle("counterclear","主动投掷反清",true,"仅对真实脚步和目视、枪声或脚步形成的近期快照使用已有闪光 / 破片雷；按距离、弹道、队友间隔判断，原生动画消耗弹药。"),SettingSpec.Toggle("corner","分段切角（原生朝向）",true,"保留分段侧移与停顿，朝向交给原生 AI；不再强制转向墙沿。碰撞、落差、战斗或超时交还原生寻路。"),SettingSpec.Toggle("awareness","暴露位置共享 / 情报预瞄",true,"确认目视后向发现者附近队友共享位置快照；枪声向合理听程传播。按报告预瞄及开火，安静隐蔽后不持续跟踪。"),SettingSpec.Number("shareMetres","目视共享范围上限（约米）",30,20,30,"4–10 均使用所设上限；关闭全队共享后按此半径通报。"),SettingSpec.Number("shotMetres","枪声听程上限（约米）",150,50,300,"再按实际声音音量、消音和遮挡减弱；缺少声音元数据时按所设最大听程回退，可缩小此上限。"),SettingSpec.Number("intelSeconds","基础位置快照保留（秒）",3,1,6,"4–10 统一采用基础值与高档记忆目标中的较大值。没有新报告就不更新真实位置，超时清除。"),SettingSpec.Toggle("prediction","4–10 档分档移动预判",true,"只根据两次以上目视 / 枪声快照估计横向移动；位置推算限时、限距并检查墙体，失去情报后不继续读玩家位置。"),SettingSpec.Number("predictionMs","预判时间上限（毫秒）",350,100,700,"4–9 逐档减小瞄准预判权重，10 保留现有预判；另受此时间上限和位移限制，没有新报告就不更新真实位置。"),SettingSpec.Toggle("eliteAim","4–10 档分档瞄准控制",true,"新鲜报告下对原生交火补充瞄准，同步真实开火视角、分档压枪、收步射击并加强短连发。4–9 逐档放宽瞄准误差、反应与连发间隔；10 保留 0.9.2 枪法参数，真实弹药、散布和伤害生效。"),SettingSpec.Toggle("nearClear","加强档近距听声先反清",true,"听到近处声音时先短暂停步、预瞄并优先尝试已有闪光 / 手雷，再谨慎推进；近处直接对视仍可自卫还击。投不出去会超时退回，不会凭空补雷。"),SettingSpec.Number("footstepMetres","高档响亮脚步听程（约米）",30,17,50,"4–10 使用同一听程；音量较低和墙体遮挡仍缩短范围，未启用近距精确定位时保留误差。"),SettingSpec.Number("memorySeconds","高档位置 / 听觉记忆目标（秒）",6,3,12,"4–10 统一保留目视 / 枪声和脚步记忆，默认 6 秒；不缩短更长的基础记忆。静音换位不会更新旧位置。"),SettingSpec.Toggle("defensiveCover","加强档掩体 / 避火优先",true,"受直射威胁时先找附近遮蔽物、侧移脱线；掩体后短暂探身或反清，移动中仍可还击。找不到安全路线时才就地稳枪。自爆兵不受此控制。"),SettingSpec.Number("coverRadius","附近掩体搜索范围",224,96,320,"Source 单位；只选可走、能挡住已知射线的近处位置，检查头部 / 胸部及肩部。保留原生碰撞和材质穿透。"),SettingSpec.Number("coverHoldMs","掩体后停留基准（毫秒）",1200,600,3000,"压制未结束时继续隐蔽；没有持续来火才短暂探身约 0.6 秒。"),SettingSpec.Toggle("noSprint","加强档禁用普通 AI 冲刺",true,"敌军及近处友军正常移动；友军在玩家冲刺且落后约 260 游戏单位，或远离约 1200 游戏单位时，可短暂冲刺跟上；敌军仍禁冲刺。自爆兵仍可冲刺。"),SettingSpec.Toggle("fastVision","加强档可见目标快速识别",true,"视野内胸部或头部无遮挡后快速建立目视报告，不必等枪口对准；烟雾与闪光保守阻挡，明暗识别仍需实测。"),SettingSpec.Toggle("deathNotice","队友阵亡通报 / 避免重复送死",true,"附近队友获得死亡瞬间的敌人方向；仅保留短时危险区域，不持续追踪玩家位置，并尝试投掷反清、避开阵亡路线。"),SettingSpec.Toggle("flank","阵亡后尝试侧翼 / 绕后",true,"至多两名附近未交火队友沿可走地形尝试侧路；路线受阻或交火时交还原生 AI。需要阵亡通报。"),SettingSpec.Number("deathRadius","附近阵亡通报范围",650,300,1200,"Source 单位；只通知范围内仍存活的敌方 bot。"),SettingSpec.Toggle("noFriendlyDamage","阻止敌方 AI 互伤",true,"只阻止敌方叛军 AI 对同阵营 AI 的伤害；玩家友伤设置另行保留。"),SettingSpec.Toggle("protectCache","阻止敌方 AI 炸毁任务目标",true,"按攻击者及投射物归属判断，保护弹药库不被敌方 AI 自己炸掉；玩家爆破照常。")}},
         new ModuleSpec {Id="objectives",Name="爆破目标 · 耐久",Version="本体规则调整",Source="",DefaultEnabled=true,
             Description="调整 Checkpoint 弹药库爆破目标的生命值；默认 30，本体 cvar 默认 200。",
             Evidence="使用本体 ins_cache_health 配置。具体地图可能另设初始耐久，需要实际验证。",
             Settings=new[]{SettingSpec.Number("health","弹药库目标生命值",30,1,1000,"在地图载入前设置，方便用少量爆炸物完成拆点。")}},
-        new ModuleSpec {Id="healthkit",Name="医疗包 · Lua Health Kit 原版",Version="D.Freddo · 1.6 / 可选外部插件",Source="https://github.com/thecannons/Insurgency-dy-sourcemod/blob/master/scripting/c_lua_healing_script.sp",ServerPlugin=true,DefaultEnabled=true,
+        new ModuleSpec {Id="healthkit",Name="医疗包 · Lua Health Kit 原版",Version="D.Freddo · 1.6 / 必需外部插件",Source="https://github.com/thecannons/Insurgency-dy-sourcemod/blob/master/scripting/c_lua_healing_script.sp",ServerPlugin=true,DefaultEnabled=true,
             Description="使用 35AB 医疗包物品和 D.Freddo 的 Lua Health Kit 1.6 原始治疗逻辑。正常投掷或近投后给附近己方单位回血，自己也能站在范围内恢复。",
             Evidence="保留原作者治疗、投掷与近投行为；只修正失效实体访问、旧显示标签及不存在的可选资源引用。不接管右键直接回血，不含除颤器。",
             Settings=new[]{SettingSpec.Choice("behavior","医疗包行为","original",new[]{"original"},new[]{"原版投掷 / 近投后范围治疗"},"使用原作者 1.6：350 半径、0.8 秒一跳、每跳随机 1–3 HP、持续 24 秒。没有自制右键直接回血钩子。")}},
@@ -97,6 +97,7 @@ public sealed class ModuleState {
 }
 
 public sealed class SessionProfile {
+    public const string MainName="TacticalRehearsal-Main";
     public static readonly int[] EnemyChoices={5,10,15,20,25,30,35};
     public int Schema {get;set;}
     public string Name {get;set;}
@@ -120,6 +121,14 @@ public sealed class SessionProfile {
         var p=new SessionProfile {Schema=13,Name=name,Map="ministry_coop",Enemies=15,Difficulty=assisted?6:1,FriendlyBots=0,MaxRounds=10,FriendlyFire=true};
         foreach(var spec in ModuleSpec.All){var state=new ModuleState {Id=spec.Id,Enabled=spec.DefaultEnabled&&(!spec.ServerPlugin||assisted)&&(!AiEnhancements.Ids.Contains(spec.Id)||assisted)};foreach(var s in spec.Settings)state.Options[s.Key]=s.Default;p.Modules.Add(state);}
         if(!assisted){p.Module("feedback").Enabled=true;p.Module("feedback").Options["killText"]="0";p.Module("feedback").Options["killSound"]="0";}
+        return p;
+    }
+    // Matches the owner's saved 1.0.1 preset; all other module settings retain
+    // their validated defaults and continue to migrate through ProfileStore.
+    public static SessionProfile CreateMain(bool assisted) {
+        var p=Create(MainName,assisted);
+        p.Enemies=20;p.Difficulty=assisted?5:1;p.FriendlyBots=3;
+        p.Module("healthkit").Enabled=true;
         return p;
     }
     public SessionProfile Clone(){return ProfileStore.Decode(ProfileStore.Encode(this));}
@@ -196,7 +205,38 @@ public static class ProfileStore {
         string temp=Path.Combine(dir,".preset-"+Guid.NewGuid().ToString("N")+".tmp");
         try{File.WriteAllText(temp,text,new UTF8Encoding(false));if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);}finally{if(File.Exists(temp))File.Delete(temp);}
     }
-    public static string FileName(string name){return "preset-"+BitConverter.ToString(System.Security.Cryptography.SHA256.Create().ComputeHash(Encoding.UTF8.GetBytes(name))).Replace("-","").Substring(0,24)+".json";}
+    public static string FileName(string name){
+        if(String.IsNullOrWhiteSpace(name))throw new InvalidDataException("预设名称不能为空。");
+        var readable=new StringBuilder();foreach(char c in name.Trim())readable.Append(Char.IsControl(c)||Path.GetInvalidFileNameChars().Contains(c)?'_':c);
+        string label=readable.ToString().TrimEnd(' ','.');if(label.Length==0)label="preset";
+        string hash=BitConverter.ToString(System.Security.Cryptography.SHA256.Create().ComputeHash(Encoding.UTF8.GetBytes(name))).Replace("-","").Substring(0,8);
+        return "preset-"+label+"-"+hash+".json";
+    }
+    public static string LegacyFileName(string name){return "preset-"+BitConverter.ToString(System.Security.Cryptography.SHA256.Create().ComputeHash(Encoding.UTF8.GetBytes(name))).Replace("-","").Substring(0,24)+".json";}
+    public static void MigrateReadableNames(string dir){
+        if(!Directory.Exists(dir))return;
+        foreach(string file in Directory.GetFiles(dir,"preset-*.json")){
+            SessionProfile saved;try{saved=Load(file);}catch{continue;}
+            string target=Path.Combine(dir,FileName(saved.Name));
+            if(String.Equals(Path.GetFullPath(file),Path.GetFullPath(target),StringComparison.OrdinalIgnoreCase))continue;
+            if(!File.Exists(target)){File.Move(file,target);continue;}
+            SessionProfile existing;try{existing=Load(target);}catch{existing=null;}
+            if(existing!=null&&String.Equals(Encode(existing),Encode(saved),StringComparison.Ordinal)){File.Delete(file);continue;}
+            if(existing!=null&&String.Equals(saved.Name,SessionProfile.MainName,StringComparison.OrdinalIgnoreCase)&&String.Equals(Encode(existing),Encode(SessionProfile.CreateMain(true)),StringComparison.Ordinal)){
+                File.Replace(file,target,null);continue;
+            }
+            string stem=Path.GetFileNameWithoutExtension(target);
+            if(Path.GetFileNameWithoutExtension(file).StartsWith(stem+"-legacy-",StringComparison.OrdinalIgnoreCase))continue;
+            string fingerprint=BitConverter.ToString(System.Security.Cryptography.SHA256.Create().ComputeHash(Encoding.UTF8.GetBytes(Encode(saved)))).Replace("-","").Substring(0,8);
+            string copy=Path.Combine(dir,stem+"-legacy-"+fingerprint+".json");
+            if(File.Exists(copy)){
+                SessionProfile prior;try{prior=Load(copy);}catch{prior=null;}
+                if(prior!=null&&String.Equals(Encode(prior),Encode(saved),StringComparison.Ordinal)){File.Delete(file);continue;}
+                copy=Path.Combine(dir,stem+"-legacy-"+Guid.NewGuid().ToString("N").Substring(0,8)+".json");
+            }
+            File.Move(file,copy);
+        }
+    }
     public static string Rules(SessionProfile p) {
         p.Validate();string rules=LanSession.Rules(p.Theater(),new PlayPreset {FriendlyBots=p.FriendlyBots},p.Enemies,Math.Min(p.Difficulty,3),p.MaxRounds,p.FriendlyFire,p.VirtualLan);
         var b=new StringBuilder(rules);

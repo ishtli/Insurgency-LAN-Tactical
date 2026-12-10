@@ -20,7 +20,7 @@ if(-not (Test-Path -LiteralPath $csc)){throw '.NET Framework 4.x C# compiler was
 $launcher=Join-Path $output 'InsurgencyLAN.exe'
 $sources=@(Get-ChildItem -LiteralPath (Join-Path $repo 'src\launcher') -Filter '*.cs' -File|Sort-Object Name|ForEach-Object FullName)
 $manifest=Join-Path $repo 'src\launcher\launcher.manifest'
-& $csc /nologo /target:winexe /platform:anycpu /main:Launcher ('/win32manifest:'+$manifest) ('/out:'+$launcher) /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll @sources
+& $csc /nologo /target:winexe /platform:anycpu /main:Launcher ('/win32manifest:'+$manifest) ('/out:'+$launcher) /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll @sources
 if($LASTEXITCODE -ne 0){throw 'C# compilation failed'}
 $pluginRoot=Join-Path $repo 'src\plugin'
 $relativeIncludes=Get-CompilerRelativePath $pluginRoot $includes
@@ -32,6 +32,11 @@ Push-Location $vendorRoot
 try{& $compiler 'SuicideBomber.sp' ('-i'+$relativeIncludes) ('-o'+(Join-Path $output 'server-plugins\SuicideBomber.smx'));if($LASTEXITCODE -ne 0){throw 'SuicideBomber compilation failed'}}finally{Pop-Location}
 Copy-Item -LiteralPath (Join-Path $repo 'gamedata\insurgency.games.txt') -Destination (Join-Path $output 'server-plugins\gamedata\insurgency.games.txt')
 Invoke-LauncherCommand $launcher '--seed-public-presets' (Join-Path $output 'presets')
+$legacyFactory=Join-Path $output 'presets\preset-AAA9C91EF513D933A123211F.json'
+if(Test-Path -LiteralPath $legacyFactory){
+    $legacy=Get-Content -LiteralPath $legacyFactory -Raw|ConvertFrom-Json
+    if($legacy.Name -eq '35ABMAIN' -and $legacy.Enemies -eq 15 -and $legacy.Difficulty -eq 6 -and $legacy.FriendlyBots -eq 0){Remove-Item -LiteralPath $legacyFactory}
+}
 if($SelfTest){
     $testRun=Join-Path $repo ('artifacts\test-results\'+[DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss')+'-'+[Guid]::NewGuid().ToString('N').Substring(0,8))
     Invoke-LauncherCommand $launcher '--self-test' $testRun
@@ -40,6 +45,11 @@ if($SelfTest){
     if($LASTEXITCODE -ne 0){throw 'Life-budget test build failed'}
     & $life $pluginRoot (Join-Path $testRun 'life-budget.txt')
     if($LASTEXITCODE -ne 0){throw 'Life-budget checks failed'}
+    $balance=Join-Path $repo 'artifacts\AiBalanceChecks.exe'
+    & $csc /nologo ('/out:'+$balance) (Join-Path $repo 'tests\AiBalanceChecks.cs')
+    if($LASTEXITCODE -ne 0){throw 'AI balance test build failed'}
+    & $balance $pluginRoot (Join-Path $testRun 'ai-balance.txt')
+    if($LASTEXITCODE -ne 0){throw 'AI balance checks failed'}
     Write-Output "Self-test results: $testRun"
 }
 Write-Output "Build complete: $output"

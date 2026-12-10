@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -41,14 +41,15 @@ public static class AiEnhancements {
     public static readonly string[] Names={"0 · 原版 AB 简单","1 · 原版 AB 普通","2 · 原版 AB 困难","3 · 原版 AB 极难","4 · 完整战术／宽容枪法","5 · 完整战术／轻压枪法","6 · 完整战术／标准枪法","7 · 完整战术／熟练枪法","8 · 完整战术／精准枪法","9 · 完整战术／高压枪法","10 · impossible"};
     public static readonly string[] Ids={"aiperception","br1loadout","tcebehavior"};
     public static bool TheaterEnabled(SessionProfile p){return p.Enabled("armory35")&&(p.Enabled("br1loadout")||(p.Enabled("tcebehavior")&&(p.Toggle("tcebehavior","closeSmg")||p.Toggle("tcebehavior","marksman"))));}
+    public static int BotSupply(SessionProfile p){return p.Difficulty>=4&&p.Enabled("br1loadout")?p.Number("br1loadout","supply"):p.Number("armory35","botSupply");}
     public static string Rules(SessionProfile p){var b=new StringBuilder();if(p.Difficulty>=4&&TheaterEnabled(p))b.AppendLine("mp_theater_override codex_ai");
-        if(p.Difficulty>=4&&p.Enabled("br1loadout"))b.AppendLine("mp_supply_token_bot_base "+p.Value("br1loadout","supply"));
+        b.AppendLine("mp_supply_token_bot_base "+BotSupply(p));
         if(!p.NeedsServer)return b.ToString();
         b.AppendLine("sv_cheats 0");
         b.AppendLine("sm_tactical_ai "+(p.Enabled("aiperception")?"1":"0"));
         b.AppendLine("sm_tactical_ai_preset "+p.Difficulty);b.AppendLine("ins_bot_difficulty "+Math.Min(p.Difficulty,3));
         b.AppendLine("sm_tactical_ai_original_theater \""+p.Theater().Theater+"\"");b.AppendLine("sm_tactical_ai_layer "+(TheaterEnabled(p)?"1":"0"));
-        b.AppendLine("sm_tactical_ai_supply_base "+p.Value("armory35","botSupply"));b.AppendLine("sm_tactical_ai_supply_enhanced "+(p.Enabled("br1loadout")?p.Value("br1loadout","supply"):p.Value("armory35","botSupply")));
+        b.AppendLine("sm_tactical_ai_supply_base "+p.Value("armory35","botSupply"));b.AppendLine("sm_tactical_ai_supply_enhanced "+(p.Enabled("br1loadout")?p.Value("br1loadout","supply"):p.Value("armory35","botSupply")));b.AppendLine("sm_tactical_ai_supply_player "+p.Value("armory35","supply"));
         foreach(string key in new[]{"vision","hearing","communication","reaction","aim"})b.AppendLine("sm_tactical_ai_"+key+" "+p.Value("aiperception",key));
         b.AppendLine("sm_tactical_ai_fov_limit "+p.Value("aiperception","fov"));
         b.AppendLine("sm_tactical_tce "+(p.Enabled("tcebehavior")?"1":"0"));b.AppendLine("sm_tactical_ai_reload "+p.Value("tcebehavior","reload"));
@@ -75,7 +76,7 @@ public static class AiEnhancements {
         foreach(string file in paths.Where(s=>s.EndsWith("_dir.vpk",StringComparison.OrdinalIgnoreCase)||(!s.EndsWith("_dir.vpk",StringComparison.OrdinalIgnoreCase)&&!System.Text.RegularExpressions.Regex.IsMatch(s,@"_\d{3}\.vpk$"))))foreach(var e in Vpk.Read(file))if(e.Path.StartsWith("scripts/theaters/",StringComparison.OrdinalIgnoreCase)&&e.Path.EndsWith(".theater",StringComparison.OrdinalIgnoreCase))entries[Path.GetFileName(e.Path)]=e;
         var archive=new PublicTheaters(entries);string original=PublicTheater(p);var body=archive.Read(original+".theater").Child("theater");var checkpoint=archive.Read(original+"_checkpoint.theater").Child("theater");
         if(body==null||body.Child("player_templates")==null||checkpoint==null||checkpoint.Child("teams")==null)throw new IOException("35AB 剧本结构不符合预期，未生成不完整的 AI 配装。");
-        string text=BuildTheater(p,original,body,checkpoint,archive.Weapons(),sources);
+        string text=BuildTheater(p,original,body,checkpoint,archive.Weapons(),sources,archive.Equipment());
         string folder=Path.Combine(dir,@"scripts\theaters");if(Directory.Exists(folder)&&(File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)throw new IOException("AI 剧本目录不能是链接。");Directory.CreateDirectory(folder);
         foreach(string name in new[]{"codex_ai.theater","codex_ai_checkpoint.theater","codex_ai_coop_shared.theater"})File.WriteAllText(Path.Combine(folder,name),text,new UTF8Encoding(false));
     }
@@ -84,11 +85,49 @@ public static class AiEnhancements {
         public PublicTheaters(Dictionary<string,VpkEntry> value){entries=value;}
         public TheaterNode Read(string name){TheaterNode node;if(parsed.TryGetValue(name,out node))return node;VpkEntry e;if(!entries.TryGetValue(name,out e))throw new IOException("35AB 缺少剧本文件："+name);node=TheaterNode.Parse(Vpk.ReadText(e));parsed[name]=node;return node;}
         public Dictionary<string,TheaterNode> Weapons(){var list=new Dictionary<string,TheaterNode>(StringComparer.OrdinalIgnoreCase);foreach(string name in new[]{"theater_35angrybots_default_weapon.theater","theater_35angrybots_modern_custom_weapon.theater"}){var t=Read(name).Child("theater");var weapons=t==null?null:t.Child("weapons");if(weapons!=null)foreach(var n in weapons.Children)list[n.Name]=n;}return list;}
+        public Dictionary<string,TheaterNode> Equipment(){var list=new Dictionary<string,TheaterNode>(StringComparer.OrdinalIgnoreCase);foreach(string file in new[]{"base_weapon","default_weapon","custom_weapon","modern_custom_weapon","base_weapon_upgrades","default_weapon_upgrades","modern_default_weapon_upgrades","default_gear"}){var theater=Read("theater_35angrybots_"+file+".theater").Child("theater");foreach(string category in new[]{"weapons","weapon_upgrades","player_gear"}){var group=theater.Child(category);if(group!=null)foreach(var item in group.Children)list[(category=="weapons"?"weapon":category=="weapon_upgrades"?"weapon_upgrade":"gear")+"/"+item.Name]=item;}}return list;}
     }
-    static bool Throwable(string name){return new[]{"weapon_f1","weapon_m67","weapon_m84","weapon_m18","weapon_molotov","weapon_anm14"}.Contains(name);}
+    static bool Throwable(string name){return new[]{"weapon_f1","weapon_m67","weapon_m84","weapon_m18","weapon_molotov","weapon_anm14","weapon_m18_impact"}.Contains(name);}
     static bool Primary(string name){return name.StartsWith("weapon_",StringComparison.Ordinal)&&!Throwable(name)&&!new[]{"weapon_kabar","weapon_defib","weapon_makarov","weapon_1911","weapon_deagle","weapon_c4_ied","weapon_rpg7"}.Contains(name);}
-    static IEnumerable<string> Grenades(string name,int flashes){if(name.Contains("bomber"))yield break;yield return "weapon_m84";yield return "weapon_f1";for(int i=1;i<flashes;i++)yield return "weapon_m84";yield return name.Contains("shotgunner")||name.Contains("submachinegunner")||name.Contains("specialist")?"weapon_m18":"weapon_molotov";yield return "weapon_m18";}
-    public static string BuildTheater(SessionProfile p,string original,TheaterNode body,TheaterNode checkpoint,Dictionary<string,TheaterNode> weapons,AiWorkshopSources sources){
+    // Native loadouts keep only two grenade types. A third type silently replaces
+    // the frag slot; keep flash + frag and spend extra slots on their ammunition.
+    static IEnumerable<string> Grenades(string name,int flashes){if(name.Contains("bomber"))yield break;yield return "weapon_m84";yield return "weapon_f1";for(int i=1;i<flashes;i++)yield return "weapon_m84";for(int i=0;i<6;i++)yield return "weapon_f1";}
+    static int EquipmentCost(string kind,string name,Dictionary<string,TheaterNode> equipment,int depth=0){
+        TheaterNode item;if(depth>16||!equipment.TryGetValue(kind+"/"+name,out item))throw new InvalidDataException("35AB 装备点数定义缺失："+name);
+        var cost=item.Child(kind=="weapon_upgrade"?"upgrade_cost":kind=="gear"?"gear_cost":"weapon_cost");int value;
+        if(cost!=null&&Int32.TryParse(cost.Value,out value)&&value>=0&&value<=100)return value;
+        var parent=item.Child("import");if(parent!=null)return EquipmentCost(kind,parent.Value,equipment,depth+1);
+        throw new InvalidDataException("35AB 装备点数无法确认："+name);
+    }
+    static List<TheaterNode> BudgetOrder(List<TheaterNode> order,int budget,Dictionary<string,TheaterNode> equipment){
+        var result=new List<TheaterNode>();bool gun=false,carrier=false;
+        foreach(var item in order){if(item.Name=="weapon_upgrade"&&!gun)continue;if(item.Name=="weapon"&&Throwable(item.Value)&&!carrier)continue;int cost=EquipmentCost(item.Name,item.Value,equipment);if(cost>budget)continue;budget-=cost;result.Add(item);if(item.Name=="gear"&&item.Value.Contains("carrier"))carrier=true;if(item.Name=="weapon"&&Primary(item.Value))gun=true;}return result;
+    }
+    static TheaterNode BuddyTeam(SessionProfile p,TheaterNode originalTemplates,TheaterNode checkpoint,TheaterNode generated,Dictionary<string,TheaterNode> equipment){
+        var security=checkpoint.Child("teams").Child("security").Copy();var squads=security.Child("squads");
+        if(squads==null)throw new InvalidDataException("35AB security squad list missing");
+        var names=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var squad in squads.Children)foreach(var slot in squad.Children){
+            if(slot.Value==null||names.ContainsKey(slot.Value))continue;
+            var original=originalTemplates.Child(slot.Value);if(original==null)throw new InvalidDataException("35AB security template missing: "+slot.Value);
+            var role=original.Copy();role.Name="codex_buddy_"+original.Name;var buy=role.Child("buy_order");var allowed=role.Child("allowed_items");
+            if(buy==null||allowed==null)throw new InvalidDataException("35AB security loadout incomplete: "+slot.Value);
+            var carrier=buy.Children.FirstOrDefault(n=>n.Name=="gear"&&n.Value.Contains("carrier"));
+            var armor=buy.Children.FirstOrDefault(n=>n.Name=="gear"&&n.Value.Contains("armor"));
+            if(carrier==null||armor==null)throw new InvalidDataException("35AB security carrier or armor missing: "+slot.Value);
+            var ordered=new List<TheaterNode>{carrier.Copy()};
+            foreach(string grenade in new[]{"weapon_m84","weapon_m67","weapon_m84","weapon_m67"})ordered.Add(new TheaterNode("weapon",grenade));
+            ordered.Add(armor.Copy());
+            foreach(var item in buy.Children)if(item!=carrier&&item!=armor&&!(item.Name=="weapon"&&(Throwable(item.Value)||item.Value=="weapon_defib"||item.Value=="weapon_healthkit")))ordered.Add(item.Copy());
+            if(p.Enabled("healthkit")&&buy.Children.Any(n=>n.Name=="weapon"&&n.Value=="weapon_healthkit"))ordered.Add(new TheaterNode("weapon","weapon_healthkit"));
+            buy.Children=BudgetOrder(ordered,p.Number("armory35","supply"),equipment);allowed.Children.RemoveAll(n=>n.Name=="weapon"&&(n.Value=="weapon_defib"||n.Value=="weapon_m18_impact"||!p.Enabled("healthkit")&&n.Value=="weapon_healthkit"));
+            foreach(string grenade in new[]{"weapon_m84","weapon_m67"})if(!allowed.Children.Any(n=>n.Name=="weapon"&&n.Value==grenade))allowed.Children.Add(new TheaterNode("weapon",grenade));
+            names[slot.Value]=role.Name;generated.Children.Add(role);
+        }
+        foreach(var squad in squads.Children)foreach(var slot in squad.Children)if(slot.Value!=null&&names.ContainsKey(slot.Value))slot.Value=names[slot.Value];
+        return security;
+    }
+    public static string BuildTheater(SessionProfile p,string original,TheaterNode body,TheaterNode checkpoint,Dictionary<string,TheaterNode> weapons,AiWorkshopSources sources,Dictionary<string,TheaterNode> equipment){
         var templates=new TheaterNode("player_templates");var addedWeapons=new TheaterNode("weapons");var originalTemplates=body.Child("player_templates");
         var selected=originalTemplates.Children.Where(n=>n.Name.StartsWith("template_coop_",StringComparison.Ordinal)).Select(n=>n.Copy()).ToList();
         if(p.Enabled("br1loadout")){var shotgun=selected.Single(n=>n.Name=="template_coop_submachinegunner").Copy();shotgun.Name="template_coop_shotgunner";shotgun.Put(new TheaterNode("print_name","#Squad_Cell_Shotgunner"));selected.Add(shotgun);}
@@ -121,7 +160,8 @@ public static class AiEnhancements {
         }
         var insurgents=checkpoint.Child("teams").Child("insurgents").Copy();var squads=insurgents.Child("squads");int cell=0;
         foreach(var squad in squads.Children){bool shotgun=false;foreach(var slot in squad.Children){if(slot.Value!=null&&names.ContainsKey(slot.Value)){if(p.Enabled("br1loadout")&&!shotgun&&slot.Value=="template_coop_fighter"&&cell%2==1){slot.Value=names["template_coop_shotgunner"];shotgun=true;}else slot.Value=names[slot.Value];}}cell++;}
-        var patch=new TheaterNode("theater",templates,new TheaterNode("teams",insurgents));if(addedWeapons.Children.Count>0)patch.Children.Insert(0,addedWeapons);
+        var security=BuddyTeam(p,originalTemplates,checkpoint,templates,equipment);
+        var patch=new TheaterNode("theater",templates,new TheaterNode("teams",security,insurgents));if(addedWeapons.Children.Count>0)patch.Children.Insert(0,addedWeapons);
         return "// Generated local AI layer; public 35AB assets only. BR.1 loadout / TCE classification references.\n\"#base\" \""+original+"_checkpoint.theater\"\n"+patch;
     }
 }

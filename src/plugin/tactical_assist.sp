@@ -7,7 +7,7 @@
 #include <sdktools>
 #include <sdkhooks>
 #define STAGES 16
-public Plugin myinfo={name="Local Tactical Assist",author="Local LAN project",description="Individual lives, attack restart, persistent status and unified 0-10 AI difficulty",version="1.0.1"};
+public Plugin myinfo={name="Local Tactical Assist",author="Local LAN project",description="Individual lives, attack restart, persistent status and unified 0-10 AI difficulty",version="1.0.3"};
 ConVar hudOn,healthOn,armorOn,enemiesOn,hudPosition,hudRefresh,feedbackOn,killText,killSound,stageOn,lives,bonus,retryLimit,respawnDelay,retryDelay,summaryOn,disableVictory,disableCA;
 ConVar voteOn,voteAuto,voteSeconds,voteCooldown,friendlyTarget;
 ConVar progressOn,carryLives,carryFixed,preround;
@@ -66,7 +66,7 @@ public void OnPluginStart(){
     ledger=new StringMap();originalVoteTimers=new StringMap();ApplyVoteTimers();CreateTimer(0.25,Pulse,_,TIMER_REPEAT);attachingExisting=true;for(int i=1;i<=MaxClients;i++)if(IsClientInGame(i))OnClientPutInServer(i);attachingExisting=false;
     ReplayInit();LogMessage("Tactical runtime loaded; no player_hurt hit-marker handler is installed.");
 }
-public void OnMapStart(){replayMapReady=false;SpawnHistoryReset();stage=-1;active=false;recovering=false;waitingRetry=false;roundInitialized=false;restoreScheduled=false;defending=false;retryRoundSeen=false;nativeRoundEnded=false;restoreStableSince=0.0;restoreEpoch++;boostedPoint=-1;pendingBuddySlot=0;lastHud=0.0;lastBuddySync=0.0;fixtureMode=false;testGuard=false;generation++;ledger.Clear();maximumBudgetSeen=0;for(int a=0;a<STAGES;a++){retries[a]=0;baseBudget[a]=0;baseBudgetSet[a]=false;}for(int a=1;a<=3;a++){buddyHasAttack[a]=false;buddyHasDefense[a]=false;}for(int i=1;i<=MaxClients;i++){ReplayClientReset(i);hasPosition[i]=false;hasDefendPos[i]=false;seenSpawn[i]=false;spawnTimer[i]=null;menuShown[i]=false;clientVoteAfter[i]=0.0;}PrecacheSound("buttons/button14.wav",true);}
+public void OnMapStart(){replayMapReady=false;SpawnHistoryReset();stage=-1;active=false;recovering=false;waitingRetry=false;roundInitialized=false;restoreScheduled=false;defending=false;retryRoundSeen=false;nativeRoundEnded=false;restoreStableSince=0.0;restoreEpoch++;boostedPoint=-1;pendingBuddySlot=0;lastHud=0.0;lastBuddySync=0.0;fixtureMode=false;testGuard=false;generation++;ledger.Clear();maximumBudgetSeen=0;for(int a=0;a<STAGES;a++){retries[a]=0;baseBudget[a]=0;baseBudgetSet[a]=false;}for(int a=1;a<=3;a++){buddyHasAttack[a]=false;buddyHasDefense[a]=false;}for(int i=1;i<=MaxClients;i++){AiBuddyReset(i);ReplayClientReset(i);hasPosition[i]=false;hasDefendPos[i]=false;seenSpawn[i]=false;spawnTimer[i]=null;menuShown[i]=false;clientVoteAfter[i]=0.0;}PrecacheSound("buttons/button14.wav",true);AiBuddyPrecache();}
 public void OnPluginEnd(){ReplayClose("plugin_end");AiLogStats();HoldRestore();AiRestore();RestoreCaptureTime(true);RestoreVoteTimers();if(disableVictory!=null)disableVictory.IntValue=0;if(recovering)RestoreTemporaryRules();}
 public void OnMapEnd(){replayMapReady=false;ReplayClose("map_end");HoldRestore();}
 public void OnConfigsExecuted(){ApplyVoteTimers();AiKeepVote();AiApply();AiMapReset();replayMapReady=true;ReplayOpen();ReplayConfig();ReplayEvent("configs_executed");}
@@ -106,6 +106,9 @@ void StartRound(){
     #endif
 }
 public Action Damage(int victim,int &attacker,int &inflictor,float &damage,int &type){
+    #if defined LOCAL_LAN_TESTING
+    AiQaTargetBefore(victim);
+    #endif
     ReplayBeforeDamage(victim);AiBenchmarkBeforeDamage(victim,attacker,type);
     AiCoverHit(victim,attacker,type);
     if(AiPlayerDamage(victim,attacker,inflictor)){damage=0.0;return Plugin_Handled;}
@@ -117,7 +120,7 @@ public Action Damage(int victim,int &attacker,int &inflictor,float &damage,int &
     if(Unit(victim)&&damage>=float(GetClientHealth(victim)))disableVictory.IntValue=1;
     return Plugin_Continue;
 }
-public void Spawn(Event e,const char[] name,bool dont){int client=GetClientOfUserId(e.GetInt("userid"));if(client>0&&IsClientInGame(client)){AiClientReset(client);if(IsFakeClient(client))RequestFrame(LogBotSpawn,GetClientUserId(client));}if(!Unit(client))return;EnsureRound();seenSpawn[client]=true;respawnFailures[client]=0;char key[64];PlayerIdentity(client,key,sizeof(key));int count;if(ledger.GetValue(key,count))spent[client]=count;
+public void Spawn(Event e,const char[] name,bool dont){int client=GetClientOfUserId(e.GetInt("userid"));if(client>0&&IsClientInGame(client)){AiClientReset(client);if(IsFakeClient(client))RequestFrame(LogBotSpawn,GetClientUserId(client));if(AiBuddy(client))AiBuddyQueueSupply(client);}if(!Unit(client))return;EnsureRound();seenSpawn[client]=true;respawnFailures[client]=0;char key[64];PlayerIdentity(client,key,sizeof(key));int count;if(ledger.GetValue(key,count))spent[client]=count;
     if(stageOn.BoolValue&&active&&!recovering&&!waitingRetry&&!GameRules_GetProp("m_bCounterAttack")&&CurrentStage()!=stage)NewStage(CurrentStage());
     if(!hasPosition[client]&&!recovering&&!waitingRetry)RequestFrame(SaveSpawn,GetClientUserId(client));
     if(Human(client)&&voteOn.BoolValue&&voteAuto.BoolValue&&!menuShown[client]){menuShown[client]=true;CreateTimer(2.0,WelcomeMenu,GetClientUserId(client),TIMER_FLAG_NO_MAPCHANGE);}ReplaySpawn(client);
@@ -274,7 +277,7 @@ void SyncBuddies(bool force){
     pendingBuddySlot=slot;
     ServerCommand("ins_bot_add");ServerExecute();
 }
-public void ClaimBuddy(any userid){int client=GetClientOfUserId(userid);if(client==0||!IsClientInGame(client)||!IsFakeClient(client)||buddySlot[client]<1)return;if(GetClientTeam(client)!=2)ChangeClientTeam(client,2);AiClientReset(client);LoadBuddyPositions(client);char key[32];PlayerIdentity(client,key,sizeof(key));int used;bool known=ledger.GetValue(key,used);if(known)spent[client]=used;if(!stageOn.BoolValue||!known||spent[client]<Budget()){if(!IsPlayerAlive(client))SDKCall(forceRespawn,client);seenSpawn[client]=IsPlayerAlive(client);if(seenSpawn[client]&&!recovering)ReturnToPosition(client);}LogMessage("FRIENDLY_ADDED unit=%d slot=%d team=%d alive=%d used=%d",client,buddySlot[client],GetClientTeam(client),IsPlayerAlive(client),spent[client]);}
+public void ClaimBuddy(any userid){int client=GetClientOfUserId(userid);if(client==0||!IsClientInGame(client)||!IsFakeClient(client)||buddySlot[client]<1)return;if(GetClientTeam(client)!=2)ChangeClientTeam(client,2);AiClientReset(client);LoadBuddyPositions(client);char key[32];PlayerIdentity(client,key,sizeof(key));int used;bool known=ledger.GetValue(key,used);if(known)spent[client]=used;if(!stageOn.BoolValue||!known||spent[client]<Budget()){if(!IsPlayerAlive(client))SDKCall(forceRespawn,client);seenSpawn[client]=IsPlayerAlive(client);if(seenSpawn[client]&&!recovering)ReturnToPosition(client);}AiBuddyQueueSupply(client);LogMessage("FRIENDLY_ADDED unit=%d slot=%d team=%d alive=%d used=%d",client,buddySlot[client],GetClientTeam(client),IsPlayerAlive(client),spent[client]);}
 public Action SetFriendly(int args){char value[16];GetCmdArg(1,value,sizeof(value));int count=StringToInt(value);if(args!=1||count<0||count>3){PrintToServer("Usage: sm_tactical_set_friendly 0..3");return Plugin_Handled;}friendlyTarget.IntValue=count;SyncBuddies(true);PrintToServer("FRIENDLY target=%d actual=%d",friendlyTarget.IntValue,FriendlyBots());return Plugin_Handled;}
 public Action TestFixture(int args){for(int i=1;i<=MaxClients;i++)if(IsClientInGame(i)&&!IsFakeClient(i)){PrintToServer("Test fixture refused while humans are connected");return Plugin_Handled;}char value[8];GetCmdArg(1,value,sizeof(value));fixtureMode=StringToInt(value)!=0;
     #if defined LOCAL_LAN_TESTING

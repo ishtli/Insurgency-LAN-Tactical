@@ -7,6 +7,7 @@ int aiBenchSubject[MAXPLAYERS+1],aiBenchLevel[MAXPLAYERS+1];float aiBenchNextAt[
 void AiBenchmarkReset(int bot){aiBenchAt[bot]=0.0;aiBenchFirstShot[bot]=0.0;aiBenchDone[bot]=false;aiBenchHit[bot]=false;}
 bool AiBenchmarkRifle(int bot){int held=GetEntPropEnt(bot,Prop_Send,"m_hActiveWeapon");if(held<=MaxClients||!IsValidEntity(held))return false;char name[64];GetEntityClassname(held,name,sizeof(name));return StrContains(name,"akm",false)>=0||StrContains(name,"ak74",false)>=0||StrContains(name,"aks74",false)>=0||StrContains(name,"m16",false)>=0||StrContains(name,"m4a1",false)>=0||StrContains(name,"mk18",false)>=0||StrContains(name,"l1a1",false)>=0||StrContains(name,"fal",false)>=0||StrContains(name,"galil",false)>=0||StrContains(name,"sks",false)>=0||StrContains(name,"g3",false)>=0||StrContains(name,"ac556",false)>=0||StrContains(name,"an94",false)>=0||StrContains(name,"m14",false)>=0;}
 void AiBenchmarkFrame(int bot){
+    if(GameRules_GetProp("m_iGameState")!=4){AiBenchmarkReset(bot);return;}
     // Diagnostic sampling is independent of the intel controller: a bot cannot
     // hide slow recognition by starting this clock only after it has fired.
     if(GetGameTime()<aiBenchNextAt[bot])return;aiBenchNextAt[bot]=GetGameTime()+0.05;

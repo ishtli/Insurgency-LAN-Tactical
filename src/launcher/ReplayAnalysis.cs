@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -16,6 +16,9 @@ public sealed class ReplayLifeStats {
 public sealed class ReplayReview {
     public int Schema=1;[ScriptIgnore]public string SourceFile;public string Map,Build,EndReason;
     public string LogFile {get{return Path.GetFileName(SourceFile);}}
+    public string Session;public int Part,ActorSnapshots,HumanShots,GrenadesThrown,GrenadeDetonations,ObserverAnomalies;
+    public int FriendlyWarnings,FriendlyReleases,FriendlyWarningLate;
+    public Dictionary<string,int> Decisions=new Dictionary<string,int>();
     public long StartedUnix;public bool Closed,Testing;public double StartTime,EndTime;
     public int Lines,InvalidLines,Events,DamageEvents,HumanDeaths,Kills,PersonalRespawns,StageRetries,ShotSamples,FloorSamples,VisibleFloorAnomalies,AimMismatches,UnknownEvents;
     public int TimelineOmitted,ConfigChangesOmitted;public Dictionary<string,int> EventCounts=new Dictionary<string,int>();
@@ -45,6 +48,7 @@ public static class ReplayAnalysis {
             bool longLine;string line;while((line=ReadBoundedLine(reader,out longLine))!=null){r.Lines++;if(r.Lines>1500000)throw new InvalidDataException("日志超过 150 万条记录，请拆分后读取。");if(longLine){r.InvalidLines++;continue;}if(String.IsNullOrWhiteSpace(line))continue;
                 Dictionary<string,object> row;try{row=json.Deserialize<Dictionary<string,object>>(line);if(row==null||I(row,"schema")!=1){r.InvalidLines++;continue;}}catch(ArgumentException){r.InvalidLines++;continue;}catch(InvalidOperationException){r.InvalidLines++;continue;}
                 string type=S(row,"event");if(!header){if(type!="session_start")throw new InvalidDataException("这不是本启动器的结构化复盘日志：缺少 session_start 文件头。");header=true;r.Map=Clean(S(row,"map","unknown"),128);r.Build=Clean(S(row,"build","unknown"),32);r.Testing=I(row,"testing")==1;r.StartedUnix=(long)D(row,"wall_unix");r.StartTime=D(row,"time");}
+                if(type=="session_start"){r.Session=S(row,"session");r.Part=I(row,"part",1);}
                 r.Events++;int count;r.EventCounts.TryGetValue(type,out count);if(r.EventCounts.Count<100||r.EventCounts.ContainsKey(type))r.EventCounts[type]=count+1;r.EndTime=Math.Max(r.EndTime,D(row,"time",r.StartTime));double now=D(row,"time")-r.StartTime;string mark=Time(now)+"  "+Stage(row)+" 点  ";
                 if(type=="config"){
                     string name=S(row,"name"),value=S(row,"value");if(!ConfigAllowed(name))continue;string prior;if(r.Configuration.TryGetValue(name,out prior)&&prior!=value){if(r.ConfigurationChanges.Count<1000)r.ConfigurationChanges.Add(Time(now)+"  "+name+": "+prior+" → "+value);else r.ConfigChangesOmitted++;}if(r.Configuration.Count<256||r.Configuration.ContainsKey(name))r.Configuration[name]=value;
@@ -53,7 +57,7 @@ public static class ReplayAnalysis {
                     double loss=Math.Max(0,D(row,"hp_loss"));w.Events++;w.RawDamage+=Math.Max(0,D(row,"raw"));w.HpLoss+=loss;w.MaxHpLoss=Math.Max(w.MaxHpLoss,loss);if(I(row,"trace_group_last",-1)==1)w.HeadEvents++;if(I(row,"trace_count")>1)w.AmbiguousTraces++;
                     string lifeKey=I(row,"userid")+"/"+I(row,"life");ReplayLifeStats life;if(!lives.TryGetValue(lifeKey,out life)&&lives.Count<10000){life=new ReplayLifeStats{UserId=I(row,"userid"),Life=I(row,"life")};lives[lifeKey]=life;}if(life!=null){life.Events++;life.HpLoss+=loss;double at=D(row,"time");if(life.FirstHit<0||at<life.FirstHit)life.FirstHit=at;life.LastHit=Math.Max(life.LastHit,at);}
                 }else if(type=="death"){
-                    if(I(row,"human_victim")==1){r.HumanDeaths++;string key=I(row,"userid")+"/"+I(row,"life");ReplayLifeStats life;if(!lives.TryGetValue(key,out life)&&lives.Count<10000){life=new ReplayLifeStats{UserId=I(row,"userid"),Life=I(row,"life")};lives[key]=life;}if(life!=null)life.Death=D(row,"time");AddTimeline(r,mark+"玩家 #"+I(row,"userid")+" 阵亡，已用 "+I(row,"used")+" / "+I(row,"budget"));}else r.Kills++;
+                    if(I(row,"human_victim")==1){r.HumanDeaths++;string key=I(row,"userid")+"/"+I(row,"life");ReplayLifeStats life;if(!lives.TryGetValue(key,out life)&&lives.Count<10000){life=new ReplayLifeStats{UserId=I(row,"userid"),Life=I(row,"life")};lives[key]=life;}if(life!=null)life.Death=D(row,"time");AddTimeline(r,mark+"玩家 #"+I(row,"userid")+" 阵亡，已用 "+I(row,"used")+" / "+I(row,"budget"));}else if(I(row,"human_attacker",1)==1)r.Kills++;
                 }else if(type=="shot_sample"){
                     r.ShotSamples++;if(I(row,"floor_before_candidate")==1)r.FloorSamples++;if(I(row,"visible")==1&&I(row,"floor_before_candidate")==1&&D(row,"bullet_error")>20)r.VisibleFloorAnomalies++;if(I(row,"candidate")>0&&D(row,"command_error",180)>=0&&D(row,"command_error",180)<10&&D(row,"command_age",0)>=0&&D(row,"command_age",0)<=0.05&&(D(row,"eye_error")>30||D(row,"bullet_error")>30))r.AimMismatches++;
                 }else if(type=="stage_failed"){r.StageRetries++;AddTimeline(r,mark+"失败重试 #"+I(row,"retry")+"，回到进攻，补满 "+I(row,"budget")+" 次；来源="+(I(row,"from_defense")==1?"守点":"进攻")+(I(row,"point_lost")==1?" / 据点丢失或独占超时":" / 真人额度耗尽或回合失败"));}
@@ -61,7 +65,15 @@ public static class ReplayAnalysis {
                 else if(type=="stage_enter"||type=="defense_enter"||type=="stage_restored"||type=="round_end"||type=="stage_restart")AddTimeline(r,mark+(type=="stage_enter"?"开始进攻，额度 "+I(row,"budget"):type=="defense_enter"?"转入守点，沿用剩余额度":type=="stage_restored"?"恢复进攻完成，额度 "+I(row,"budget"):type=="stage_restart"?"开始恢复当前目标":"原生回合结束，winner="+I(row,"winner")+"，waiting="+I(row,"waiting")+"，restoring="+I(row,"restoring")));
                 else if(type=="state"){
                     double hold=D(row,"hold_remaining");int at=I(row,"stage",-1);bool human=I(row,"hold_human")==1;if(I(row,"defense")==1&&previousStage==at&&previousHuman&&human&&I(row,"waiting")==0&&I(row,"restoring")==0&&hold<previousHold-0.1)stateViolations++;previousHold=hold;previousStage=at;previousHuman=human;
-                }else if(type=="counters"){foreach(string key in new[]{"captured","replaced","sampled","rifle_pass","rifle_fail","far_aimed_shots","exact_hearing","team_reports","support_orders","support_plans","throws","throws_aborted","throw_no_ammo","throw_no_arc","throw_ally_blocked"})r.Counters[key]=D(row,key);}
+                }else if(type=="actor_state"){r.ActorSnapshots++;if(I(row,"human")==1&&I(row,"alive")==1&&I(row,"observer_mode")!=0)r.ObserverAnomalies++;}
+                else if(type=="player_fire")r.HumanShots++;
+                else if(type=="grenade_thrown")r.GrenadesThrown++;
+                else if(type=="grenade_detonate")r.GrenadeDetonations++;
+                else if(type=="buddy_grenade_warning"){r.FriendlyWarnings++;AddTimeline(r,mark+"友军 #"+I(row,"userid")+" 投掷预警，接收者 "+I(row,"listeners"));}
+                else if(type=="buddy_grenade_release"){r.FriendlyReleases++;if(I(row,"warned")!=1||D(row,"lead_ms")<800)r.FriendlyWarningLate++;AddTimeline(r,mark+"友军 #"+I(row,"userid")+" 投掷出手，提醒提前 "+D(row,"lead_ms").ToString("0",CultureInfo.InvariantCulture)+" ms");}
+                else if(type=="squad_counters"){foreach(string key in new[]{"route_plans","route_blocked","side_lanes","backoffs","moving_fire_frames","rear_watch_frames","warning_late","posture_changes","yield_frames","separation_frames"})if(row.ContainsKey(key))r.Counters["squad_"+key]=D(row,key);}
+                else if(type=="ai_decision"){string key=(I(row,"team")==2?"友军 / ":"敌军 / ")+S(row,"action");int prior;r.Decisions.TryGetValue(key,out prior);if(r.Decisions.Count<100||r.Decisions.ContainsKey(key))r.Decisions[key]=prior+1;}
+                else if(type=="counters"){foreach(string key in new[]{"captured","replaced","sampled","rifle_pass","rifle_fail","far_aimed_shots","exact_hearing","team_reports","support_orders","support_plans","throws","throws_aborted","throw_no_ammo","throw_no_arc","throw_ally_blocked","throw_queued","throw_self_defense","throw_safety_recheck","aim_threats","move_recoveries","move_safe_steps","move_hold_frames","rush_plans","rush_aborts","buddy_warnings","human_sight_reports","human_sound_reports","decisions_recorded","grenade_events","human_shots"})if(row.ContainsKey(key))r.Counters[key]=D(row,key);}
                 else if(type=="session_end"){r.Closed=true;r.EndReason=S(row,"reason");}
                 else if(type=="record_limit")r.Warnings.Add("记录达到 256 MiB 上限，此后的内容未保存。");
                 else if(!new[]{"session_start","recording_started","configs_executed","player_spawn","life_used","round_start","respawn_placement","disconnect"}.Contains(type))r.UnknownEvents++;
@@ -78,7 +90,11 @@ public static class ReplayAnalysis {
         b.AppendLine("射击按全服限速轮流抽样，不代表完整命中率。候选目标是开枪瞬间夹角最近的真人，未必是原生目标；世界射线是最多延后 0.25 秒的复查。可见 / 朝地告警只是线索，不直接证明 AI 故障。");
         b.AppendLine();b.AppendLine("受击按武器 / 距离汇总（每条事件）");foreach(var w in r.Weapons)b.AppendLine(String.Format(CultureInfo.InvariantCulture,"{0} | {1} | {2} 事件 | 平均扣血 {3:0.0} | 平均原始伤害 {4:0.0} | 头部末次追踪 {5} | 多追踪事件 {6}",w.Weapon,w.Range,w.Events,w.HpLoss/Math.Max(1,w.Events),w.RawDamage/Math.Max(1,w.Events),w.HeadEvents,w.AmbiguousTraces));
         b.AppendLine();b.AppendLine("个人生命记录（首次受击至死亡，不是暴露至命中时间）");foreach(var l in r.Lives.Take(200))b.AppendLine(String.Format(CultureInfo.InvariantCulture,"玩家 #{0} / 第 {1} 次出生：{2} 受击事件，扣血 {3:0.0}，首次受击至死亡 {4}",l.UserId,l.Life,l.Events,l.HpLoss,l.FirstHitToDeath<0?"未记录死亡":l.FirstHitToDeath.ToString("0.000",CultureInfo.InvariantCulture)+" 秒"));if(r.Lives.Count>200)b.AppendLine("其余生命记录见 review.json。");
-        b.AppendLine();b.AppendLine("AI 计数（原有诊断计数，不能当成真实命中率）");foreach(var pair in r.Counters)b.AppendLine(pair.Key+" = "+pair.Value.ToString("0",CultureInfo.InvariantCulture));
+        b.AppendLine();b.AppendLine("游玩过程：真人开火 "+r.HumanShots+"；角色快照 "+r.ActorSnapshots+"；投掷出手 / 爆炸事件 "+r.GrenadesThrown+" / "+r.GrenadeDetonations+"；存活角色仍处于观察模式的快照 "+r.ObserverAnomalies+"。");
+        b.AppendLine("友军投掷：预警 "+r.FriendlyWarnings+"；出手 "+r.FriendlyReleases+"；提醒不足 800 ms 或缺失 "+r.FriendlyWarningLate+"。服务端下发记录不代表实际听感。");
+        b.AppendLine("真人状态每秒记录，双方 Bot 每 2 秒记录；快照不是逐帧录像。库存、位置、速度、视角、情报年龄和动作状态保存在原始 JSONL，可用于检查卡住、切枪与投掷冲突。观察模式计数也可能包含出生过渡，须结合时间线判断。");
+        b.AppendLine("本段 AI 决策事件");foreach(var pair in r.Decisions.OrderBy(p=>p.Key))b.AppendLine(pair.Key+" = "+pair.Value);
+        b.AppendLine();b.AppendLine("AI 诊断累计计数（可跨日志分段延续，不能当成真实命中率）");foreach(var pair in r.Counters)b.AppendLine(pair.Key+" = "+pair.Value.ToString("0",CultureInfo.InvariantCulture));
         b.AppendLine();b.AppendLine("阶段 / 复活时间线");foreach(string item in r.Timeline)b.AppendLine(item);if(r.TimelineOmitted>0)b.AppendLine("另有 "+r.TimelineOmitted+" 条时间线事件，原始文件保留。");
         b.AppendLine();b.AppendLine("配置变化（含原生参数复位、投票或阶段临时值）");foreach(string item in r.ConfigurationChanges)b.AppendLine(item);if(r.ConfigChangesOmitted>0)b.AppendLine("其余变化见原始文件。");
         b.AppendLine();b.AppendLine("最后实际配置");foreach(var pair in r.Configuration.OrderBy(p=>p.Key))b.AppendLine(pair.Key+" = "+pair.Value);return b.ToString();

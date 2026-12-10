@@ -1,5 +1,42 @@
 # 更新记录 / Changelog
 
+## 1.0.3 / v1.0.3
+
+- 原 4 档射击移到新 7 档，降低 4–6 的枪法与反应，10 保持原值；战术分档保留。
+- 按敌 4/5/6 → 友 4、敌 7/8/9/10 → 友 5/6/7/8 映射友军逐 Bot 控制。
+- 重做友军路线走廊、自由选位、软避让、让行、卡住回退；跟随和侧后方掩护优先。
+- 新受控投掷先发语音 / 文字提醒并等待至少 0.8 秒；减少双方惯常蹲趴。新增小队复盘字段。
+- 详见 [本版说明](docs/RELEASE_NOTES_1.0.3.md) 与 [验证边界](docs/VALIDATION_1.0.3.md)。
+
+English: remap old level-4 shooting to new 7, soften new 4–6, preserve 10; scale friendly grades, prioritize corridor following and cover, add soft separation/backtracking and gated pre-throw warnings. Reduce habitual crouch/prone and extend replay telemetry.
+
+## 1.0.2 / v1.0.2
+
+- 敌方未拉环时可针对真实直视切枪；拉环后保持投掷控制权。最多两人同时准备，其他持枪或排队，实际出手即让出名额；按真实储备弹药判断库存。
+- 修复原生开火按钮绕过控制器反应 / 点射间隔，以及部分脱困、掩体等待仍携带奔跑指令的问题；安全侧移或后退使用地图碰撞与地面检查。
+- 4–10 分档增加投掷落点和爆炸后推进延迟，保留共同感知 / 协作；持续目视时修正瞄准误差，并修复低档修正幅度导致相邻档位精度倒挂的问题。设计值与测试限制见 [AI 说明](docs/AI_BALANCE.md)。
+- 设置页改为左侧依赖状态 / 来源链接，右侧按功能滚动。必需依赖固定启用，隐藏 AI 内部开关，仅保留一处加强敌人补给设置。两个复活额度选项均可点击切换。
+- 首页增加记录开关；记录角色状态、AI 决策、投掷事件、实际受击与射击抽样，64 MiB 自动分段，可一键导出同局日志和摘要。
+
+- 默认预设改为 `TacticalRehearsal-Main`，沿用用户保存的 Ministry、20 敌人、难度 5、3 名友军和现有模组设置。新增删除预设按钮；JSON 文件名改为可读名称加短校验值，旧哈希文件名自动迁移，设置保留。
+- 友军维持固定 4 档逐 Bot 战术控制。玩家冲刺时跟跑；平时站在玩家后侧并让出通行线。接敌后优先守掩体，不执行敌军的主动侧绕、切角突击或爆炸后推进。
+- 玩家实际看到的敌人，以及近距实际听到的脚步和枪声，会作为短时位置快照共享给友军；遮挡、烟雾、闪光、听程仍限制情报。玩家 HUD 不显示这些位置。
+- 友军默认购买顺序为携行具、闪光和破片、护甲、枪械；先检查库存、弹道和友方安全，再尝试反清。计划投掷前播放游戏已有语音提示。友军出生后单独调整个人补给计数至玩家的 25 点，敌军加强配装保持 32 点。
+- 隔离服务器已读取真实库存和补给；真人跟随手感、语音可听性与多机资源传递仍需后续实测。医疗包本版为必需外部依赖，公开包不重分发其源码或插件。
+
+### English
+
+- Add direct-aim self-defense, queued throw preparation, primed-throw command ownership and real reserve-ammo accounting. Fix movement/cover arbitration and native attack-button leakage through firing gates.
+- Grade 4–10 execution across aim, reaction, grenade error and post-blast delay. Sustained visual correction preserves grade ordering; see [AI balance](docs/AI_BALANCE.md) for design values and test limits.
+- Simplify settings into dependency status/source links and functional scrolling sections. Require dependencies, hide behavior knobs, expose one enemy-supply control and make both quota choices clickable.
+- Add home-page recording, actor/decision/grenade telemetry, rotation and same-session review ZIP export.
+
+- Set `TacticalRehearsal-Main` as the default using the owner's saved settings. Add preset deletion, readable JSON filenames, and safe migration of hash-only filenames.
+- Keep friendly per-bot tactics at level 4. Friends follow the player's sprint, hold rear/side spacing, defend cover, and skip enemy assault and flanking actions.
+- Share only human-confirmed visual and audible enemy snapshots with friends. Keep locations off the player's HUD, and play an existing game voice warning before a planned friendly grenade.
+- Prioritize carrier, flash/frag grenades, armor, then guns. Adjust each friend's inventory budget to the player's 25 points after native auto-buy while enhanced enemy supply remains 32.
+- Read actual inventory/supply in the isolated server. Human follow/audio experience and second-client delivery remain unverified. The original medical plugin is now required externally and is not redistributed.
+
 ## 1.0.1 / v1.0.1
 
 - AI 有移动意图却卡住约 1 秒时，短暂交还原生寻路；敌军仍禁冲刺，友军只有远离存活玩家时可用原生冲刺追赶。

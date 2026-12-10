@@ -41,14 +41,14 @@ bool AiCoverStanceBlocked(int bot,const float feet[3],const float threat[3],bool
     }return true;
 }
 bool AiCoverBlocked(int bot,const float feet[3],const float threat[3],bool &duck){if(AiCoverStanceBlocked(bot,feet,threat,false)){duck=false;return true;}if(AiCoverStanceBlocked(bot,feet,threat,true)){duck=true;return true;}return false;}
-void AiCoverStart(int bot,int state){aiCoverState[bot]=state;aiCoverStateAt[bot]=GetGameTime();aiCoverProgress[bot]=GetGameTime();aiCoverDistance[bot]=99999.0;}
+void AiCoverStart(int bot,int state){if(aiCoverState[bot]!=state){aiCoverState[bot]=state;ReplayDecision(bot,"cover_transition");}aiCoverStateAt[bot]=GetGameTime();aiCoverProgress[bot]=GetGameTime();aiCoverDistance[bot]=99999.0;}
 void AiCoverEnd(int bot){aiCoverState[bot]=0;aiCoverNext[bot]=GetGameTime()+0.45;}
 bool AiCoverMotor(int bot,const float feet[3],const float goal[3],float velocity[3],const float angles[3]){
     float dx=goal[0]-feet[0],dy=goal[1]-feet[1],distance=SquareRoot(dx*dx+dy*dy);if(distance<10.0){velocity[0]=0.0;velocity[1]=0.0;return true;}
     if(distance+2.0<aiCoverDistance[bot]){aiCoverDistance[bot]=distance;aiCoverProgress[bot]=GetGameTime();}
-    if(GetGameTime()-aiCoverProgress[bot]>0.7||GetGameTime()-aiCoverStateAt[bot]>3.2){aiCoverAborts++;AiCoverEnd(bot);velocity[0]=0.0;velocity[1]=0.0;return false;}
+    if(GetGameTime()-aiCoverProgress[bot]>0.7||GetGameTime()-aiCoverStateAt[bot]>3.2){aiCoverAborts++;AiMotionBlocked(bot,goal);AiCoverEnd(bot);velocity[0]=0.0;velocity[1]=0.0;return false;}
     float next[3];next=feet;float step=200.0*GetTickInterval()*2.0;if(step>distance)step=distance;next[0]+=dx/distance*step;next[1]+=dy/distance*step;
-    if(!AiCoverWalk(bot,feet,next)){aiCoverAborts++;AiCoverEnd(bot);velocity[0]=0.0;velocity[1]=0.0;return false;}
+    if(!AiCoverWalk(bot,feet,next)){aiCoverAborts++;AiMotionBlocked(bot,goal);AiCoverEnd(bot);velocity[0]=0.0;velocity[1]=0.0;return false;}
     AiSliceWishLocal(angles[1],dx/distance*200.0,dy/distance*200.0,velocity[0],velocity[1]);return false;
 }
 bool AiCoverChoosePeek(int bot,const float feet[3]){
@@ -65,19 +65,20 @@ bool AiCoverCommand(int bot,int &buttons,float velocity[3],float angles[3],int &
     float feet[3],eyes[3];GetClientAbsOrigin(bot,feet);GetClientEyePosition(bot,eyes);if(eyes[2]-feet[2]<30.0)return false;
     if(now>=aiCoverUntil[bot]){AiCoverEnd(bot);return false;}
     if(aiCoverState[bot]==0){
-        if(now<aiCoverNext[bot])return false;
+        if(now<aiMoveRecoverUntil[bot])return false;
+        if(now<aiCoverNext[bot]){velocity[0]=0.0;velocity[1]=0.0;buttons&=~(IN_SPEED|IN_RUN|IN_JUMP);AiIntelAim(bot,velocity,angles,buttons);return true;}
         bool duck=false;aiGeometryPlanning=false;
         if(!AiCoverReserved(bot,feet)&&AiCoverBlocked(bot,feet,aiCoverThreat[bot],duck)){aiCoverHome[bot]=feet;aiCoverDuck[bot]=duck;AiCoverStart(bot,2);aiCoverHoldUntil[bot]=now+aiCoverHold.FloatValue;}
         else if(AiCoverPlan(bot,feet,aiCoverThreat[bot],aiCoverAnchor[bot],aiCoverRadius.FloatValue,aiCoverHome[bot],duck)){aiCoverDuck[bot]=duck;AiCoverStart(bot,1);aiCoverPlans++;LogMessage("AI_COVER_PLAN bot=%d duck=%d goal=%.0f %.0f %.0f",bot,duck,aiCoverHome[bot][0],aiCoverHome[bot][1],aiCoverHome[bot][2]);}
         else if(now<aiCoverPressure[bot]&&AiCoverEvade(bot,feet,aiCoverThreat[bot],aiCoverAnchor[bot],aiCoverHome[bot])){aiCoverDuck[bot]=false;AiCoverStart(bot,4);aiCoverEvades++;}
-        else{int nativeFire=buttons&IN_ATTACK;buttons|=IN_DUCK;buttons&=~IN_ATTACK;velocity[0]=0.0;velocity[1]=0.0;if(!AiIntelAim(bot,velocity,angles,buttons))buttons|=nativeFire;aiCoverNext[bot]=now+0.3;return true;}
+        else{int nativeFire=buttons&IN_ATTACK;buttons&=~IN_ATTACK;velocity[0]=0.0;velocity[1]=0.0;if(!AiIntelAim(bot,velocity,angles,buttons))buttons|=nativeFire;aiCoverNext[bot]=now+0.3;return true;}
     }
     int state=aiCoverState[bot];
-    if(state==1||state==4){buttons&=~(IN_ATTACK2|IN_JUMP|IN_DUCK);bool arrived=AiCoverMotor(bot,feet,aiCoverHome[bot],velocity,angles);
+    if(state==1||state==4){buttons&=~(IN_ATTACK2|IN_JUMP);if(GetEntityFlags(bot)&FL_DUCKING)buttons|=IN_DUCK;bool arrived=AiCoverMotor(bot,feet,aiCoverHome[bot],velocity,angles);
         if(state==1&&aiCoverDuck[bot]&&AiCoverRange(feet,aiCoverHome[bot])<48.0)buttons|=IN_DUCK;
         if(arrived){buttons&=~IN_ATTACK;if(state==4){AiCoverEnd(bot);}else{AiCoverStart(bot,2);aiCoverHoldUntil[bot]=now+aiCoverHold.FloatValue;aiCoverArrived++;}}else if(aiCoverState[bot]!=0)AiCoverMovingFire(bot,buttons,velocity,angles);return true;}
     if(state==3){
-        if(now<aiCoverPressure[bot]||now-aiCoverStateAt[bot]>0.6){AiCoverStart(bot,1);buttons&=~IN_ATTACK;return true;}
+        if(now<aiCoverPressure[bot]||now-aiCoverStateAt[bot]>0.6){AiCoverStart(bot,1);buttons&=~IN_ATTACK;velocity[0]=0.0;velocity[1]=0.0;return true;}
         int nativeFire=buttons&IN_ATTACK;buttons&=~IN_DUCK;buttons&=~IN_ATTACK;if(AiCoverMotor(bot,feet,aiCoverPeek[bot],velocity,angles)){velocity[0]=0.0;velocity[1]=0.0;if(!AiIntelAim(bot,velocity,angles,buttons))buttons|=nativeFire;}return true;
     }
     // Stay behind the actual protected stance. Opening doors or a changed

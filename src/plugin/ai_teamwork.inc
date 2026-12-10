@@ -13,8 +13,9 @@ void AiTeamReset(int bot){aiSupportUntil[bot]=0.0;aiSupportSubject[bot]=0;aiSupp
 bool AiTeamWide(){return AiIntelEnabled()&&aiTeamExposure.BoolValue&&aiCommunication.BoolValue;}
 int AiShareReport(int observer,int subject,const float position[3]){
     if(!AiIntelEnabled()||AiLevel(observer)<4||!aiCommunication.BoolValue||GetGameTime()-aiSpotSentAt[observer]<0.15)return 0;
+    if(AiBuddy(observer)){int enemy=GetClientOfUserId(subject);if(AiEnemy(enemy))AiBuddyRemember(enemy,position,aiIntelSeconds.FloatValue,2);AiBuddyDeliver();}
     aiSpotSentAt[observer]=GetGameTime();float source[3];GetClientEyePosition(observer,source);float radius=AiIntelRadius(AiTacticsTier(AiLevel(observer)),aiIntelMetres.FloatValue);bool wide=AiTeamWide();int reports;
-    for(int bot=1;bot<=MaxClients;bot++)if(bot!=observer&&AiCombatBot(bot)&&GetClientTeam(bot)==GetClientTeam(observer)&&IsPlayerAlive(bot)&&AiLevel(bot)>=4){
+    for(int bot=1;bot<=MaxClients;bot++)if(bot!=observer&&!AiBuddy(bot)&&AiCombatBot(bot)&&GetClientTeam(bot)==GetClientTeam(observer)&&IsPlayerAlive(bot)&&AiLevel(bot)>=4){
         float eyes[3];GetClientEyePosition(bot,eyes);if(wide||GetVectorDistance(eyes,source)<=radius){AiIntelGive(bot,position,subject);reports++;if(wide)aiTeamReports++;}
     }return reports;
 }
@@ -39,7 +40,7 @@ void AiTeamFire(int observer){
     // Protected support gets first choice. Keep the firing observer covering;
     // do not ask every bot to holster its gun at the same time.
     for(int pass=0;pass<2&&assigned<2;pass++)for(int bot=1;bot<=MaxClients&&assigned<2;bot++){
-        if(bot==observer||!AiCombatBot(bot)||GetClientTeam(bot)!=GetClientTeam(observer)||!IsPlayerAlive(bot)||AiBomber(bot)||AiBuddy(bot)&&AiBuddyMode(bot)!=1||AiTeamAssigned(bot)||aiThrowState[bot]!=0||now<aiThrowAfter[bot]||now<aiSupportAfter[bot])continue;
+        if(bot==observer||!AiCombatBot(bot)||GetClientTeam(bot)!=GetClientTeam(observer)||!IsPlayerAlive(bot)||AiBomber(bot)||AiBuddy(bot)&&!AiBuddyCanThrow(bot)||AiTeamAssigned(bot)||aiThrowState[bot]!=0||now<aiThrowAfter[bot]||now<aiSupportAfter[bot])continue;
         float start[3];GetClientEyePosition(bot,start);float distance=GetVectorDistance(start,point);if(distance<260.0||distance>1350.0||AiFindGrenade(bot,distance)==-1)continue;
         bool covered=AiTeamProtected(bot,targetEye);if((pass==0&&!covered)||(pass==1&&covered))continue;
         if(now-aiLastDirectHit[bot]<0.3||(!covered&&now<aiCoverPressure[bot]))continue;
@@ -47,7 +48,7 @@ void AiTeamFire(int observer){
     }
 }
 bool AiTeamSupportCommand(int bot,int &buttons,float velocity[3],float angles[3],int &weapon){
-    if(!AiTeamAssigned(bot)||AiBuddy(bot)&&AiBuddyMode(bot)!=1)return false;float now=GetGameTime();
+    if(!AiTeamAssigned(bot)||AiBuddy(bot)&&!AiBuddyCanThrow(bot))return false;float now=GetGameTime();
     if(aiThrowState[bot]>0)return AiGrenadeCommand(bot,buttons,velocity,angles,weapon);
     if(now-aiSupportStarted[bot]>3.0){aiSupportUntil[bot]=0.0;aiSupportAfter[bot]=now+1.5;return false;}
     float eyes[3];GetClientEyePosition(bot,eyes);float distance=GetVectorDistance(eyes,aiSupportPos[bot]);

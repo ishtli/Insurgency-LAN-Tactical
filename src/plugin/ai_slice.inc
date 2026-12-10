@@ -9,6 +9,7 @@ float aiSliceProbeAt[MAXPLAYERS+1],aiSliceProbePos[MAXPLAYERS+1][3],aiSliceProbe
 float aiSliceLastPivot[MAXPLAYERS+1][3],aiSliceLastUntil[MAXPLAYERS+1];
 int aiSlicePlans,aiSliceCompleted,aiSliceAborted;
 bool aiGeometryPlanning;
+int aiWalkReject;
 void AiSliceReset(int bot){aiSliceState[bot]=0;aiSliceNext[bot]=0.0;aiSliceProbeAt[bot]=0.0;aiSliceLastUntil[bot]=0.0;}
 void AiSliceEnd(int bot,bool completed){
     if(aiSliceState[bot]>0){if(completed)aiSliceCompleted++;else aiSliceAborted++;aiSliceLastPivot[bot]=aiSlicePivot[bot];aiSliceLastUntil[bot]=GetGameTime()+8.0;}
@@ -23,6 +24,7 @@ bool AiSliceWall(int bot,const float eyes[3],float yaw,float hit[3]){
     delete trace;return wall;
 }
 bool AiSliceWalk(int bot,const float from[3],float target[3]){
+    aiWalkReject=1;
     float top[3],bottom[3],normal[3],floorPos[3];top=target;bottom=target;top[2]+=18.0;bottom[2]-=22.0;
     // A small footprint rather than a point detects ledges under either foot.
     float supportMins[3]={-10.0,-10.0,0.0},supportMaxs[3]={10.0,10.0,2.0};
@@ -30,15 +32,24 @@ bool AiSliceWalk(int bot,const float from[3],float target[3]){
     bool supported=TR_DidHit(floorTrace)&&!TR_StartSolid(floorTrace);if(supported){TR_GetPlaneNormal(floorTrace,normal);TR_GetEndPosition(floorPos,floorTrace);supported=normal[2]>=0.70&&FloatAbs(floorPos[2]-from[2])<=18.0;}delete floorTrace;if(!supported)return false;
     // Require support at all four footprint corners too; a hull alone can rest
     // on one sliver of a ledge while most of the player's body is over a drop.
-    for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2){top=target;bottom=target;top[0]+=float(x)*10.0;top[1]+=float(y)*10.0;bottom[0]=top[0];bottom[1]=top[1];top[2]+=18.0;bottom[2]-=22.0;
-        Handle foot=TR_TraceRayFilterEx(top,bottom,MASK_PLAYERSOLID,RayType_EndPoint,AiSoundTrace);bool ok=TR_DidHit(foot)&&!TR_StartSolid(foot);if(ok){TR_GetPlaneNormal(foot,normal);float pos[3];TR_GetEndPosition(pos,foot);ok=normal[2]>=0.70&&FloatAbs(pos[2]-floorPos[2])<=8.0;}delete foot;if(!ok)return false;
+    aiWalkReject=2;for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2){top=target;bottom=target;top[0]+=float(x)*10.0;top[1]+=float(y)*10.0;bottom[0]=top[0];bottom[1]=top[1];top[2]+=18.0;bottom[2]-=22.0;
+        Handle foot=TR_TraceRayFilterEx(top,bottom,MASK_PLAYERSOLID,RayType_EndPoint,AiSoundTrace);bool ok=TR_DidHit(foot)&&!TR_StartSolid(foot);if(ok){TR_GetPlaneNormal(foot,normal);float pos[3];TR_GetEndPosition(pos,foot);ok=normal[2]>=0.70&&FloatAbs(pos[2]-floorPos[2])<=18.0;}delete foot;if(!ok)return false;
     }
-    float legX=target[0]-from[0],legY=target[1]-from[1];int samples=RoundToCeil(SquareRoot(legX*legX+legY*legY)/8.0);
+    aiWalkReject=3;float legX=target[0]-from[0],legY=target[1]-from[1];int samples=RoundToCeil(SquareRoot(legX*legX+legY*legY)/8.0);
     for(int part=1;part<samples;part++){float fraction=float(part)/float(samples);top=from;top[0]+=legX*fraction;top[1]+=legY*fraction;bottom=top;top[2]+=18.0;bottom[2]-=22.0;
         Handle support=TR_TraceRayFilterEx(top,bottom,MASK_PLAYERSOLID,RayType_EndPoint,AiSoundTrace);bool ok=TR_DidHit(support)&&!TR_StartSolid(support);if(ok){TR_GetPlaneNormal(support,normal);float pos[3];TR_GetEndPosition(pos,support);ok=normal[2]>=0.70&&FloatAbs(pos[2]-from[2])<=18.0;}delete support;if(!ok)return false;
     }
-    float start[3],end[3],mins[3],maxs[3];start=from;end=target;start[2]+=2.0;end[2]=floorPos[2]+2.0;GetClientMins(bot,mins);GetClientMaxs(bot,maxs);
-    Handle body=TR_TraceHullFilterEx(start,end,mins,maxs,MASK_PLAYERSOLID,AiSliceBodyTrace,bot);bool clear=!TR_DidHit(body)&&!TR_StartSolid(body)&&!TR_AllSolid(body);delete body;if(clear)target[2]=floorPos[2];return clear;
+    aiWalkReject=4;float start[3],end[3],mins[3],maxs[3];start=from;end=target;start[2]+=2.0;end[2]=floorPos[2]+2.0;GetClientMins(bot,mins);GetClientMaxs(bot,maxs);
+    Handle body=TR_TraceHullFilterEx(start,end,mins,maxs,MASK_PLAYERSOLID,AiSliceBodyTrace,bot);bool clear=!TR_DidHit(body)&&!TR_StartSolid(body)&&!TR_AllSolid(body);delete body;
+    // Match the engine's bounded step-up path at curbs/stairs. A direct hull
+    // sweep into a 16-unit riser is not evidence that the route is impassable.
+    if(!clear){
+        float raisedStart[3],raisedEnd[3];raisedStart=start;raisedEnd=end;raisedStart[2]+=18.0;raisedEnd[2]=raisedStart[2];
+        body=TR_TraceHullFilterEx(start,raisedStart,mins,maxs,MASK_PLAYERSOLID,AiSliceBodyTrace,bot);clear=!TR_DidHit(body)&&!TR_StartSolid(body)&&!TR_AllSolid(body);delete body;
+        if(clear){body=TR_TraceHullFilterEx(raisedStart,raisedEnd,mins,maxs,MASK_PLAYERSOLID,AiSliceBodyTrace,bot);clear=!TR_DidHit(body)&&!TR_StartSolid(body)&&!TR_AllSolid(body);delete body;}
+        if(clear){body=TR_TraceHullFilterEx(raisedEnd,end,mins,maxs,MASK_PLAYERSOLID,AiSliceBodyTrace,bot);clear=!TR_DidHit(body)&&!TR_StartSolid(body)&&!TR_AllSolid(body);delete body;}
+    }
+    if(clear){target[2]=floorPos[2];aiWalkReject=0;}return clear;
 }
 bool AiCornerCommand(int bot,float velocity[3],float angles[3],int buttons){
     float now=GetGameTime(),tier=AiTacticsTier(AiLevel(bot));
