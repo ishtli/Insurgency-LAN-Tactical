@@ -64,7 +64,7 @@ Check ($partial.Exit -ne 0 -and $partial.Output.Contains('dhooks.ext.dll')) 'Par
 $results.Add('PASS: a SourceMod directory alone is insufficient; missing DHooks is rejected')
 
 $install=Run-Cmd 'offline-deploy' '-SkipServerDownload' "y`r`n"
-Check ($install.Exit -eq 0 -and $install.Output.Contains('NOT READY TO PLAY')) 'Offline runtime deployment failed or falsely claimed gameplay readiness'
+Check ($install.Exit -eq 0 -and $install.Output.Contains('NOT READY TO PLAY')) ("Offline runtime deployment failed or falsely claimed gameplay readiness (exit $($install.Exit))`r`n"+$install.Output)
 Check ([IO.File]::ReadAllText((Join-Path $bundle 'server-path.txt')) -ceq $server) 'Installer changed to another server folder'
 Check ((Get-FileHash -LiteralPath $plugin).Hash -eq (Get-FileHash -LiteralPath (Join-Path $server 'insurgency\addons\sourcemod\plugins\tactical_assist.smx')).Hash) 'Project plugin was not copied intact'
 Check ([IO.File]::ReadAllText((Join-Path $server 'insurgency\mapcycle_checkpoint.txt')).Trim() -eq 'contact_coop checkpoint') 'Checkpoint-only map cycle was not generated'
