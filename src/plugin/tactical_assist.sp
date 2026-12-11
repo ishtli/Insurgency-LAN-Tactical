@@ -8,8 +8,8 @@
 #include <sdkhooks>
 #define STAGES 16
 #define MAX_FRIENDLY_BOTS 2
-#define TACTICAL_VERSION "1.0.5"
-public Plugin myinfo={name="Local Tactical Assist",author="Local LAN project",description="Individual lives, attack restart, persistent status and unified 0-10 AI difficulty",version=TACTICAL_VERSION};
+#define TACTICAL_VERSION "1.0.6"
+public Plugin myinfo={name="Local Tactical Assist",author="Local LAN project",description="Individual lives, attack restart, persistent status and separate shooting/tactical difficulty",version=TACTICAL_VERSION};
 ConVar hudOn,healthOn,armorOn,enemiesOn,hudPosition,hudRefresh,feedbackOn,killText,killSound,stageOn,lives,bonus,retryLimit,respawnDelay,retryDelay,summaryOn,disableVictory,disableCA;
 ConVar voteOn,voteAuto,voteSeconds,voteCooldown,friendlyTarget;
 ConVar progressOn,carryLives,carryFixed,preround;
@@ -69,7 +69,7 @@ public void OnPluginStart(){
     ledger=new StringMap();originalVoteTimers=new StringMap();ApplyVoteTimers();CreateTimer(0.25,Pulse,_,TIMER_REPEAT);attachingExisting=true;for(int i=1;i<=MaxClients;i++)if(IsClientInGame(i))OnClientPutInServer(i);attachingExisting=false;
     ReplayInit();LogMessage("Tactical runtime loaded; no player_hurt hit-marker handler is installed.");
 }
-public Action RuntimeStatus(int args){PrintToServer("TACTICAL_RUNTIME version=%s native_navigation=%d pickup_guard=%d posture_gate=%d",TACTICAL_VERSION,buddyNativeReady,pickupHook!=null&&pickupSlotCall!=null,aiPostureHook!=null);return Plugin_Handled;}
+public Action RuntimeStatus(int args){PrintToServer("TACTICAL_RUNTIME version=%s native_navigation=%d pickup_guard=%d posture_gate=%d split_difficulty=1",TACTICAL_VERSION,buddyNativeReady,pickupHook!=null&&pickupSlotCall!=null,aiPostureHook!=null);return Plugin_Handled;}
 public void OnMapStart(){replayMapReady=false;SpawnHistoryReset();stage=-1;active=false;recovering=false;waitingRetry=false;roundInitialized=false;restoreScheduled=false;defending=false;retryRoundSeen=false;nativeRoundEnded=false;restoreStableSince=0.0;restoreEpoch++;boostedPoint=-1;pendingBuddySlot=0;lastHud=0.0;lastBuddySync=0.0;fixtureMode=false;testGuard=false;generation++;ledger.Clear();maximumBudgetSeen=0;for(int a=0;a<STAGES;a++){retries[a]=0;baseBudget[a]=0;baseBudgetSet[a]=false;}for(int a=1;a<=3;a++){buddyHasAttack[a]=false;buddyHasDefense[a]=false;}for(int i=1;i<=MaxClients;i++){AiBuddyReset(i);ReplayClientReset(i);hasPosition[i]=false;hasDefendPos[i]=false;seenSpawn[i]=false;spawnTimer[i]=null;menuShown[i]=false;clientVoteAfter[i]=0.0;}PrecacheSound("buttons/button14.wav",true);AiBuddyPrecache();}
 public void OnPluginEnd(){ReplayClose("plugin_end");AiLogStats();HoldRestore();AiRestore();RestoreCaptureTime(true);RestoreVoteTimers();if(disableVictory!=null)disableVictory.IntValue=0;if(recovering)RestoreTemporaryRules();}
 public void OnMapEnd(){replayMapReady=false;ReplayClose("map_end");HoldRestore();}
@@ -294,45 +294,50 @@ void OpenMenu(int client){
     Menu menu=new Menu(MainMenu);menu.SetTitle("本地战术设置 / AI 队友 %d（目标 %d）",FriendlyBots(),friendlyTarget.IntValue);
     menu.AddItem("add","投票：增加 1 个 AI 队友",voteOn.BoolValue&&friendlyTarget.IntValue<MAX_FRIENDLY_BOTS?ITEMDRAW_DEFAULT:ITEMDRAW_DISABLED);
     menu.AddItem("remove","投票：减少 1 个 AI 队友",voteOn.BoolValue&&friendlyTarget.IntValue>0?ITEMDRAW_DEFAULT:ITEMDRAW_DISABLED);
-    menu.AddItem("difficulty","AI difficulty (0-10)",voteOn.BoolValue?ITEMDRAW_DEFAULT:ITEMDRAW_DISABLED);
+    menu.AddItem("difficulty","Overall / shooting (0-10)",voteOn.BoolValue?ITEMDRAW_DEFAULT:ITEMDRAW_DISABLED);
+    menu.AddItem("tactics","AI tactics (raise separately)",voteOn.BoolValue?ITEMDRAW_DEFAULT:ITEMDRAW_DISABLED);
     menu.AddItem("count","AI count (5-35)",voteOn.BoolValue?ITEMDRAW_DEFAULT:ITEMDRAW_DISABLED);
     menu.AddItem("lives","查看每个单位的复活额度");menu.AddItem("close","关闭菜单");menu.Display(client,30);
 }
 public int MainMenu(Menu menu,MenuAction action,int client,int selection){
     if(action==MenuAction_End)delete menu;
-    else if(action==MenuAction_Select&&Human(client)){char item[32];menu.GetItem(selection,item,sizeof(item));if(StrEqual(item,"add"))StartVote(client,1);else if(StrEqual(item,"remove"))StartVote(client,-1);else if(StrEqual(item,"difficulty"))OpenAiChoices(client,true);else if(StrEqual(item,"count"))OpenAiChoices(client,false);else if(StrEqual(item,"lives")){for(int i=1;i<=MaxClients;i++)if(Unit(i))PrintToChat(client,"[个人额度] %N：剩余 %d / %d",i,Budget()-spent[i],Budget());OpenMenu(client);}}
+    else if(action==MenuAction_Select&&Human(client)){char item[32];menu.GetItem(selection,item,sizeof(item));if(StrEqual(item,"add"))StartVote(client,1);else if(StrEqual(item,"remove"))StartVote(client,-1);else if(StrEqual(item,"difficulty"))OpenAiChoices(client,true);else if(StrEqual(item,"tactics"))OpenTacticsChoices(client);else if(StrEqual(item,"count"))OpenAiChoices(client,false);else if(StrEqual(item,"lives")){for(int i=1;i<=MaxClients;i++)if(Unit(i))PrintToChat(client,"[个人额度] %N：剩余 %d / %d",i,Budget()-spent[i],Budget());OpenMenu(client);}}
     return 0;
 }
 void StartVote(int client,int delta){
     BeginSettingVote(client,0,friendlyTarget.IntValue+delta);
 }
 void OpenAiChoices(int client,bool difficulty){
-    if(!voteOn.BoolValue)return;Menu menu=new Menu(AiChoice);menu.SetTitle(difficulty?"AI difficulty / 0-10\n0-3 <-> 4-10 reloads current map":"AI count / next round");char key[20],label[64];
+    if(!voteOn.BoolValue)return;Menu menu=new Menu(AiChoice);menu.SetTitle(difficulty?"Overall / shooting 0-10\nAlso resets tactics to this tier":"AI count / next round");char key[20],label[64];
     if(difficulty){for(int n=0;n<=10;n++){Format(key,sizeof(key),"difficulty:%d",n);Format(label,sizeof(label),"%d / %s",n,aiLabels[n]);menu.AddItem(key,label);}}
     else for(int n=5;n<=35;n+=5){Format(key,sizeof(key),"count:%d",n);Format(label,sizeof(label),"%d enemies",n);menu.AddItem(key,label);}
     menu.Display(client,30);
 }
+void OpenTacticsChoices(int client){
+    if(!voteOn.BoolValue)return;Menu menu=new Menu(AiChoice);menu.SetTitle("AI tactics / overall stays %d\nNative <-> enhanced reloads map",aiTier.IntValue);char key[20],label[64];
+    for(int n=aiTier.IntValue;n<=10;n++){if(n<4&&n!=aiTier.IntValue)continue;Format(key,sizeof(key),"tactics:%d",n);Format(label,sizeof(label),"Tactics %d%s",n,n==aiTier.IntValue?" / match overall":"");menu.AddItem(key,label);}menu.Display(client,30);
+}
 public int AiChoice(Menu menu,MenuAction action,int client,int selection){
-    if(action==MenuAction_End)delete menu;else if(action==MenuAction_Select&&Human(client)){char item[20],parts[2][20];menu.GetItem(selection,item,sizeof(item));if(ExplodeString(item,":",parts,2,20)==2)BeginSettingVote(client,StrEqual(parts[0],"difficulty")?1:2,StringToInt(parts[1]));}return 0;
+    if(action==MenuAction_End)delete menu;else if(action==MenuAction_Select&&Human(client)){char item[20],parts[2][20];menu.GetItem(selection,item,sizeof(item));if(ExplodeString(item,":",parts,2,20)==2)BeginSettingVote(client,StrEqual(parts[0],"difficulty")?1:StrEqual(parts[0],"tactics")?3:2,StringToInt(parts[1]));}return 0;
 }
 void BeginSettingVote(int client,int kind,int value){
     if(!voteOn.BoolValue)return;
     if(IsVoteInProgress()||NativeVoteBusy()){PrintToChat(client,"[投票] 请等待正在进行的投票结束。");return;}
-    if(kind<0||kind>2||(kind==0&&(value<0||value>MAX_FRIENDLY_BOTS))||(kind==1&&(value<0||value>10))||(kind==2&&(value<5||value>35||value%5!=0)))return;
+    if(kind<0||kind>3||(kind==0&&(value<0||value>MAX_FRIENDLY_BOTS))||(kind==1&&(value<0||value>10))||(kind==2&&(value<5||value>35||value%5!=0))||(kind==3&&(value<0||value>10||AiResolveTactics(aiTier.IntValue,value)!=value)))return;
     if(!AllowVoteRequest(client,true)){PrintToChat(client,"[投票] 仍在投票冷却期。");return;}
     voteKind=kind;voteTarget=value;
     int players[MAXPLAYERS];voteEligible=0;for(int i=1;i<=MaxClients;i++)if(Human(i))players[voteEligible++]=i;
-    Menu menu=new Menu(BuddyVote);if(kind==0)menu.SetTitle("AI teammates: %d?",voteTarget);else if(kind==1){if(aiLayer.BoolValue&&((aiTier.IntValue>=4)!=(voteTarget>=4)))menu.SetTitle("AI difficulty: %d?\nRELOAD CURRENT MAP",voteTarget);else menu.SetTitle("AI difficulty: %d?",voteTarget);}else menu.SetTitle("Enemies: %d? (next round)",voteTarget);menu.AddItem("yes","赞成");menu.AddItem("no","反对");menu.ExitButton=false;
-    if(menu.DisplayVote(players,voteEligible,voteSeconds.IntValue)){PrintToChatAll("[投票] %N 发起调整%s为 %d；仅真人队友计票。",client,kind==0?"AI 队友":kind==1?"AI 难度":"敌人数",voteTarget);}else{delete menu;PrintToChat(client,"[投票] 当前无法显示投票菜单。");}
+    Menu menu=new Menu(BuddyVote);if(kind==0)menu.SetTitle("AI teammates: %d?",voteTarget);else if(kind==1||kind==3){bool reload=aiLayer.BoolValue&&((AiTacticalDifficulty()>=4)!=(voteTarget>=4));menu.SetTitle("%s: %d?%s",kind==1?"Overall AND tactics":"Tactics only",voteTarget,reload?"\nRELOAD CURRENT MAP":"");}else menu.SetTitle("Enemies: %d? (next round)",voteTarget);menu.AddItem("yes","赞成");menu.AddItem("no","反对");menu.ExitButton=false;
+    if(menu.DisplayVote(players,voteEligible,voteSeconds.IntValue)){PrintToChatAll("[投票] %N 发起调整%s为 %d；仅真人队友计票。",client,kind==0?"AI 队友":kind==1?"总体 / 枪法":kind==3?"战术难度":"敌人数",voteTarget);}else{delete menu;PrintToChat(client,"[投票] 当前无法显示投票菜单。");}
 }
 public int BuddyVote(Menu menu,MenuAction action,int param1,int param2){
     if(action==MenuAction_End)delete menu;
-    else if(action==MenuAction_VoteEnd){int votes,total;GetMenuVoteInfo(param2,votes,total);if(param1==0&&votes>voteEligible/2){if(voteKind==0){friendlyTarget.IntValue=voteTarget;SyncBuddies(false);PrintToChatAll("[投票通过] AI 队友目标 %d 个。",voteTarget);}else if(voteKind==1){AiVoteDifficulty(voteTarget);}else{char names[4][48]={"ins_bot_count_checkpoint","ins_bot_count_checkpoint_min","ins_bot_count_checkpoint_max","ins_bot_count_checkpoint_default"};for(int a=0;a<4;a++)FindConVar(names[a]).IntValue=voteTarget;PrintToChatAll("[投票通过] 敌人数设为 %d，下一回合生效。",voteTarget);}LogMessage("SETTING_VOTE_PASS kind=%d target=%d yes=%d eligible=%d",voteKind,voteTarget,votes,voteEligible);}else PrintToChatAll("[投票未通过] 未获得全体真人队友的过半赞成。");}
+    else if(action==MenuAction_VoteEnd){int votes,total;GetMenuVoteInfo(param2,votes,total);if(param1==0&&votes>voteEligible/2){if(voteKind==0){friendlyTarget.IntValue=voteTarget;SyncBuddies(false);PrintToChatAll("[投票通过] AI 队友目标 %d 个。",voteTarget);}else if(voteKind==1){AiVoteDifficulty(voteTarget);}else if(voteKind==3){AiVoteDifficulty(voteTarget,true);}else{char names[4][48]={"ins_bot_count_checkpoint","ins_bot_count_checkpoint_min","ins_bot_count_checkpoint_max","ins_bot_count_checkpoint_default"};for(int a=0;a<4;a++)FindConVar(names[a]).IntValue=voteTarget;PrintToChatAll("[投票通过] 敌人数设为 %d，下一回合生效。",voteTarget);}LogMessage("SETTING_VOTE_PASS kind=%d target=%d yes=%d eligible=%d",voteKind,voteTarget,votes,voteEligible);}else PrintToChatAll("[投票未通过] 未获得全体真人队友的过半赞成。");}
     else if(action==MenuAction_VoteCancel)PrintToChatAll("[投票] 已取消或无人投票。");
     return 0;
 }
 bool NativeVoteBusy(){int controller=FindEntityByClassname(-1,"vote_controller");return controller!=-1&&HasEntProp(controller,Prop_Send,"m_iActiveIssueIndex")&&GetEntProp(controller,Prop_Send,"m_iActiveIssueIndex")>=0;}
-public Action CallVote(int client,const char[] command,int argc){if(client<1||argc==0)return Plugin_Continue;char issue[64];GetCmdArg(1,issue,sizeof(issue));if(StrEqual(issue,"LocalAiPreset",false)){if(Human(client))OpenAiChoices(client,true);return Plugin_Handled;}if(StrEqual(issue,"LocalBotDifficulty",false)||StrEqual(issue,"LocalBotCount",false)){if(Human(client))OpenAiChoices(client,StrEqual(issue,"LocalBotDifficulty",false));return Plugin_Handled;}int delta=StrEqual(issue,"AddFriendlyAI",false)?1:StrEqual(issue,"RemoveFriendlyAI",false)?-1:0;if(delta==0){if(Human(client)&&!AllowVoteRequest(client,true)){PrintToChat(client,"[投票] 仍在投票冷却期。");return Plugin_Handled;}return Plugin_Continue;}if(Human(client)&&voteOn.BoolValue){LogMessage("NATIVE_FRIENDLY_REQUEST userid=%d delta=%d",GetClientUserId(client),delta);StartVote(client,delta);}return Plugin_Handled;}
+public Action CallVote(int client,const char[] command,int argc){if(client<1||argc==0)return Plugin_Continue;char issue[64];GetCmdArg(1,issue,sizeof(issue));if(StrEqual(issue,"LocalBotTactics",false)){if(Human(client))OpenTacticsChoices(client);return Plugin_Handled;}if(StrEqual(issue,"LocalAiPreset",false)){if(Human(client))OpenAiChoices(client,true);return Plugin_Handled;}if(StrEqual(issue,"LocalBotDifficulty",false)||StrEqual(issue,"LocalBotCount",false)){if(Human(client))OpenAiChoices(client,StrEqual(issue,"LocalBotDifficulty",false));return Plugin_Handled;}int delta=StrEqual(issue,"AddFriendlyAI",false)?1:StrEqual(issue,"RemoveFriendlyAI",false)?-1:0;if(delta==0){if(Human(client)&&!AllowVoteRequest(client,true)){PrintToChat(client,"[投票] 仍在投票冷却期。");return Plugin_Handled;}return Plugin_Continue;}if(Human(client)&&voteOn.BoolValue){LogMessage("NATIVE_FRIENDLY_REQUEST userid=%d delta=%d",GetClientUserId(client),delta);StartVote(client,delta);}return Plugin_Handled;}
 bool IsHost(int client){if(!Human(client))return false;char expected[32],actual[32];hostSteam.GetString(expected,sizeof(expected));if(expected[0]!=0&&GetClientAuthId(client,AuthId_SteamID64,actual,sizeof(actual))&&StrEqual(actual,expected))return true;hostIp.GetString(expected,sizeof(expected));return GetClientIP(client,actual,sizeof(actual))&&(StrEqual(actual,expected)||StrEqual(actual,"127.0.0.1"));}
 bool AllowVoteRequest(int client,bool consume){if(hostUnlimited.BoolValue&&IsHost(client))return true;if(GetGameTime()<clientVoteAfter[client])return false;if(consume)clientVoteAfter[client]=GetGameTime()+voteCooldown.FloatValue;return true;}
 void ApplyVoteTimers(){if(originalVoteTimers==null)return;if(!hostUnlimited.BoolValue){RestoreVoteTimers();return;}char names[3][48]={"sv_vote_creation_timer","sv_vote_failure_timer","sm_vote_delay"};char value[64],saved[64];for(int i=0;i<3;i++){ConVar c=FindConVar(names[i]);if(c==null)continue;if(!originalVoteTimers.GetString(names[i],saved,sizeof(saved))){c.GetString(value,sizeof(value));originalVoteTimers.SetString(names[i],value);}c.FloatValue=0.0;}}
@@ -348,8 +353,8 @@ public Action VoteSetup(UserMsg id,BfRead msg,const int[] players,int count,bool
 public void SendVoteSetup(any value){
     DataPack data=view_as<DataPack>(value);data.Reset();int count=data.ReadCell(),clients[MAXPLAYERS],valid;for(int i=0;i<count;i++){int client=GetClientOfUserId(data.ReadCell());if(client>0&&IsClientInGame(client))clients[valid++]=client;}int issues=data.ReadCell();
     if(valid==0){delete data;return;}
-    BfWrite msg=view_as<BfWrite>(StartMessage("VoteSetup",clients,valid,USERMSG_RELIABLE|USERMSG_BLOCKHOOKS));msg.WriteByte(issues+2);char issue[128];for(int i=0;i<issues;i++){data.ReadString(issue,sizeof(issue));if(StrEqual(issue,"BotDifficulty"))strcopy(issue,sizeof(issue),"LocalBotDifficulty");else if(StrEqual(issue,"BotCount"))strcopy(issue,sizeof(issue),"LocalBotCount");msg.WriteString(issue);}
-    msg.WriteString("AddFriendlyAI");msg.WriteString("RemoveFriendlyAI");EndMessage();delete data;
+    BfWrite msg=view_as<BfWrite>(StartMessage("VoteSetup",clients,valid,USERMSG_RELIABLE|USERMSG_BLOCKHOOKS));msg.WriteByte(issues+3);char issue[128];for(int i=0;i<issues;i++){data.ReadString(issue,sizeof(issue));if(StrEqual(issue,"BotDifficulty"))strcopy(issue,sizeof(issue),"LocalBotDifficulty");else if(StrEqual(issue,"BotCount"))strcopy(issue,sizeof(issue),"LocalBotCount");msg.WriteString(issue);}
+    msg.WriteString("AddFriendlyAI");msg.WriteString("RemoveFriendlyAI");msg.WriteString("LocalBotTactics");EndMessage();delete data;
 }
 
 

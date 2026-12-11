@@ -203,8 +203,7 @@ public static class ClientUi {
         }throw new IOException("游戏界面定义不完整："+name);
     }
     public static string VoteLabels(string text){
-        var block=Block(text,"Tokens");string tokens="\n\t\t\"GameUI_vote_title_AddFriendlyAI\" \"bot teammate add\"\n\t\t\"GameUI_vote_title_RemoveFriendlyAI\" \"bot teammate remove\"\n\t\t\"GameUI_vote_title_LocalBotDifficulty\" \"AI difficulty (0-3)\"\n\t\t\"GameUI_vote_title_LocalBotCount\" \"AI count (5-35)\"\n";
-        tokens=tokens.Replace("AI difficulty (0-3)","AI difficulty (0-10)");
+        var block=Block(text,"Tokens");string tokens="\n\t\t\"GameUI_vote_title_AddFriendlyAI\" \"bot teammate add\"\n\t\t\"GameUI_vote_title_RemoveFriendlyAI\" \"bot teammate remove\"\n\t\t\"GameUI_vote_title_LocalBotDifficulty\" \"AI overall / shooting (0-10)\"\n\t\t\"GameUI_vote_title_LocalBotTactics\" \"AI tactics (raise separately)\"\n\t\t\"GameUI_vote_title_LocalBotCount\" \"AI count (5-35)\"\n";
         return text.Insert(block.Item2,tokens);
     }
     public static void Install(string root,bool vote){

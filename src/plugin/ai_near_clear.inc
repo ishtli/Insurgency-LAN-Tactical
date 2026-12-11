@@ -10,11 +10,11 @@ void AiNearInit(){
 }
 void AiNearReset(int bot){aiAudibleUntil[bot]=0.0;aiNearStarted[bot]=0.0;aiNearAttempt[bot]=0.0;aiNearNext[bot]=0.0;}
 void AiNearHear(int bot,const float position[3],float seconds){
-    if(AiTacticsTier(AiLevel(bot))<=0.0)return;
+    if(AiTacticsTier(AiTacticalLevel(bot))<=0.0)return;
     aiAudiblePos[bot]=position;aiAudibleUntil[bot]=GetGameTime()+seconds;
 }
 bool AiNearClearCommand(int bot,int &buttons,float velocity[3],float angles[3],int &weapon){
-    float now=GetGameTime(),elite=AiTacticsTier(AiLevel(bot));
+    float now=GetGameTime(),elite=AiTacticsTier(AiTacticalLevel(bot));
     if(elite<=0.0||!aiNearClear.BoolValue||!aiTce.BoolValue||!aiHearing.BoolValue||now>=aiAudibleUntil[bot]){aiNearStarted[bot]=0.0;aiNearAttempt[bot]=0.0;return false;}
     if(buttons&(IN_RELOAD|IN_JUMP))return false;
     if((GetEntityFlags(bot)&FL_ONGROUND)==0||GetEntityMoveType(bot)!=MOVETYPE_WALK)return false;

@@ -41,13 +41,14 @@ public static class AiEnhancements {
     public static readonly string[] Names={"0 · 原版 AB 简单","1 · 原版 AB 普通","2 · 原版 AB 困难","3 · 原版 AB 极难","4 · 完整战术／宽容枪法","5 · 完整战术／轻压枪法","6 · 完整战术／标准枪法","7 · 完整战术／熟练枪法","8 · 完整战术／精准枪法","9 · 完整战术／高压枪法","10 · impossible"};
     public static readonly string[] Ids={"aiperception","br1loadout","tcebehavior"};
     public static bool TheaterEnabled(SessionProfile p){return p.Enabled("armory35")&&(p.Enabled("br1loadout")||(p.Enabled("tcebehavior")&&(p.Toggle("tcebehavior","closeSmg")||p.Toggle("tcebehavior","marksman"))));}
-    public static int BotSupply(SessionProfile p){return p.Difficulty>=4&&p.Enabled("br1loadout")?p.Number("br1loadout","supply"):p.Number("armory35","botSupply");}
-    public static string Rules(SessionProfile p){var b=new StringBuilder();if(p.Difficulty>=4&&TheaterEnabled(p))b.AppendLine("mp_theater_override codex_ai");
+    public static int[] TacticalChoices(int overall){var choices=new List<int>();if(overall<4)choices.Add(overall);for(int n=Math.Max(4,overall);n<=10;n++)choices.Add(n);return choices.ToArray();}
+    public static int BotSupply(SessionProfile p){return p.EffectiveTacticalDifficulty>=4&&p.Enabled("br1loadout")?p.Number("br1loadout","supply"):p.Number("armory35","botSupply");}
+    public static string Rules(SessionProfile p){var b=new StringBuilder();if(p.EffectiveTacticalDifficulty>=4&&TheaterEnabled(p))b.AppendLine("mp_theater_override codex_ai");
         b.AppendLine("mp_supply_token_bot_base "+BotSupply(p));
         if(!p.NeedsServer)return b.ToString();
         b.AppendLine("sv_cheats 0");
         b.AppendLine("sm_tactical_ai "+(p.Enabled("aiperception")?"1":"0"));
-        b.AppendLine("sm_tactical_ai_preset "+p.Difficulty);b.AppendLine("ins_bot_difficulty "+Math.Min(p.Difficulty,3));
+        b.AppendLine("sm_tactical_ai_preset "+p.Difficulty);b.AppendLine("sm_tactical_ai_tactics "+p.EffectiveTacticalDifficulty);b.AppendLine("ins_bot_difficulty "+Math.Min(p.Difficulty,3));
         b.AppendLine("sm_tactical_ai_original_theater \""+p.Theater().Theater+"\"");b.AppendLine("sm_tactical_ai_layer "+(TheaterEnabled(p)?"1":"0"));
         b.AppendLine("sm_tactical_ai_supply_base "+p.Value("armory35","botSupply"));b.AppendLine("sm_tactical_ai_supply_enhanced "+(p.Enabled("br1loadout")?p.Value("br1loadout","supply"):p.Value("armory35","botSupply")));b.AppendLine("sm_tactical_ai_supply_player "+p.Value("armory35","supply"));
         foreach(string key in new[]{"vision","hearing","communication","reaction","aim"})b.AppendLine("sm_tactical_ai_"+key+" "+p.Value("aiperception",key));

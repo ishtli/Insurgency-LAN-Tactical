@@ -16,7 +16,7 @@ bool AiBomber(int bot){
     char role[64];kind.GetString(role,sizeof(role));return role[0]!=0&&StrContains(aiRole[bot],role,false)!=-1;
 }
 bool AiNormalMove(int bot,int &buttons,float velocity[3]){
-    if(!aiNoSprint.BoolValue||AiLevel(bot)<4||AiBomber(bot))return false;
+    if(!aiNoSprint.BoolValue||AiTacticalLevel(bot)<4||AiBomber(bot))return false;
     int old=buttons;buttons&=~(IN_SPEED|IN_RUN);float speed=SquareRoot(velocity[0]*velocity[0]+velocity[1]*velocity[1]);bool capped=speed>200.0;
     if(capped){velocity[0]*=200.0/speed;velocity[1]*=200.0/speed;}if(old!=buttons||capped){aiSprintBlocked++;return true;}return false;
 }
@@ -58,7 +58,7 @@ bool AiVisionBlocked(int bot,const float start[3],const float end[3]){
     return false;
 }
 void AiVisionProbe(int bot,const float facing[3]){
-    if(AiLevel(bot)<4||!aiFastVision.BoolValue||!aiVision.BoolValue||!AiIntelEnabled()||AiBomber(bot)||GetGameTime()<aiVisionNext[bot])return;aiVisionNext[bot]=GetGameTime()+0.05;
+    if(AiTacticalLevel(bot)<4||!aiFastVision.BoolValue||!aiVision.BoolValue||!AiIntelEnabled()||AiBomber(bot)||GetGameTime()<aiVisionNext[bot])return;aiVisionNext[bot]=GetGameTime()+0.05;
     float eyes[3],heading[3];GetClientEyePosition(bot,eyes);GetAngleVectors(facing,heading,NULL_VECTOR,NULL_VECTOR);float cone=Cosine(DegToRad(aiFovLimit.FloatValue*0.5));
     int found=0;float nearest=99999999.0;float seen[3],seenEye[3];
     for(int target=1;target<=MaxClients;target++)if(AiOpponent(bot,target)&&IsPlayerAlive(target)){

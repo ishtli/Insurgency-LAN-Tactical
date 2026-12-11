@@ -1,8 +1,8 @@
-# 叛乱局域网战术版 / Insurgency LAN Tactical
+# Insurgency LAN Tactical / 叛乱局域网战术版
 
 [中文说明](#中文说明) · [English](#english) · [下载 / Releases](https://github.com/ishtli/Insurgency-LAN-Tactical/releases)
 
-1.0.5：[本版变化](docs/RELEASE_NOTES_1.0.5.md) · [AI 难度设计](docs/AI_BALANCE.md) · [实际验证与限制](docs/VALIDATION_1.0.5.md)
+1.0.6：[本版变化](docs/RELEASE_NOTES_1.0.6.md) · [AI 难度设计](docs/AI_BALANCE.md) · [实际验证与限制](docs/VALIDATION_1.0.6.md)
 
 ## 中文说明
 
@@ -23,7 +23,7 @@
 
 Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅助插件。以公开版 **35 Angry Bots** 为基础，提供 AI 难度、个人复活、阶段失败重试、状态显示和离线复盘。
 
-**1.0.5：友军上限为 2 名，改善跨楼层、转角和受阻后的跟随，为狭窄通道增加短时等待站位；双方 Bot 蹲起限速，友军始终禁趴。修复旧服务器漏更新接口配置的问题。** 设置页按功能滚动排列，保留依赖状态与来源链接；首页可开启完整游玩记录。默认预设为 `TacticalRehearsal-Main`。旧预设中的 3 名队友自动降为 2 名，其他设置保留。
+**1.0.6：总体／枪法与战术难度分开选择，修复首次安装脚本，启动器支持简体中文与 English 即时切换。** 保留 1.0.5 的两名友军上限、跟随、掩护与姿态规则。设置页按功能滚动排列，保留依赖状态与来源链接；首页可开启完整游玩记录。默认预设为 `TacticalRehearsal-Main`。旧预设自动迁移，不丢失已有公开设置。
 
 **截至本版本，友军 AI 尚未完成，跟随与掩护仍在改进中。**
 
@@ -35,6 +35,7 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 | 难度 0–3 | 原版 AB 难度 |
 | 难度 4–9 | 共用感知和协作能力，逐档调整瞄准误差、反应、点射间隔、投掷落点与爆炸后推进延迟；4 档为快速探头保留反击窗口 |
 | 难度 10 | `impossible`，以快速而准确的头胸射击与及时反清为调校目标；不宣称已等同某个人类段位 |
+| 独立战术难度 | 选择总体档位时自动同步；右侧可额外上调战术。例：总体 4、战术 10 保留 4 档枪法／反应，使用 10 档投掷精度及爆炸后推进时机。局内投票也分开，两项都写入复盘 |
 | 敌人数 | 5 / 10 / 15 / 20 / 25 / 30 / 35，可独立于难度选择 |
 | 个人复活 | 每人独立额度；开局额外复活可选 0–10 次，首次部署免费 |
 | 新目标额度 | 固定次数，或沿用本图曾分配的最高额度；攻转守不补满 |
@@ -62,6 +63,10 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 5. 运行 `InsurgencyLAN.exe`，点“刷新下载”，确认依赖齐备，加载 `TacticalRehearsal-Main`，选择 Checkpoint 地图，再点“开始本地游戏 / 开局域网房”。日常开局不需要游戏控制台。
 
 已有服务端可按 [安装说明](docs/INSTALL.md) 指向现有目录，不必重复下载。第一次装服不等于已完成一次游戏验证：SDK、Steam 或游戏更新可能需要调整运行时与 gamedata。
+
+右上角选择 **简体中文 / English**，无需重启启动器；语言选择单独保存，不改变预设或游戏显示设置。英文覆盖启动器页面、选项、提示和新生成的复盘摘要；游戏内 HUD／聊天文本不在本次完整英文化范围内。
+
+战术只允许与总体相同或更高。原版 AB 0–3 的原生行为没有独立战术档位，因此这些总体档位提供“同步原版”及额外的 4–10 增强战术。首次跨入增强战术会使用现有 BR/TCE 配装层；局内跨越原版／增强边界会提示并重载当前地图。两项相同时保持旧版对应档位；视听、记忆、协作与安全检查在增强档位均保留，战术上调不会变成实时透墙跟踪。
 
 ### 其他外部依赖
 
@@ -98,7 +103,7 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 .\scripts\build.ps1 -SelfTest
 # 使用已有 SDK：
 .\scripts\build.ps1 -SourceModScripting 'C:\SDK\sourcemod\scripting' -SelfTest
-.\scripts\package.ps1 -Version 1.0.5
+.\scripts\package.ps1 -Version 1.0.6
 ```
 
 输出在 `dist/`：完整 Windows ZIP 与 `SHA256SUMS.txt`。只上传这些公开成品；不要上传自己的 `presets/`、`server-path.txt`、实战日志、服务端目录、RCON 配置或游戏资源。源码授权文件与对应 SourcePawn 源码随包提供。
@@ -130,12 +135,13 @@ The ZIP does not redistribute game or Workshop assets. This project has no separ
 
 ### Project and features
 
-**Insurgency LAN Tactical 1.0.5** is a Windows launcher and SourceMod gameplay helper for **Insurgency (2014), Steam App 222880**. It builds on the public 35 Angry Bots Workshop package. This is not a Sandstorm mod or an exact reproduction of a private server.
+**Insurgency LAN Tactical 1.0.6** is a Windows launcher and SourceMod gameplay helper for **Insurgency (2014), Steam App 222880**. It builds on the public 35 Angry Bots Workshop package. This is not a Sandstorm mod or an exact reproduction of a private server.
 
 The project prioritizes locally tested single-player co-op. A 1–4 player LAN workflow is intended, but multi-client resource distribution and every map's restart/spawn behavior are not fully validated.
 
 - Checkpoint map selection, saved profiles with readable JSON filenames, load/save/import/export/delete, independent AI difficulty, enemy count and friendly bots. The default profile is `TacticalRehearsal-Main`.
 - Original AB levels 0–3; shared perception/teamwork at 4–10 with graded aim, reaction, burst gaps, grenade error and post-blast timing. Level 4 rewards quick peeks but corrects its aim during sustained exposure. **`impossible`** targets strong human-like execution; equivalence to a human skill rank is not established.
+- Separate **Overall / shooting** and **AI tactics** selectors. Choosing overall resets tactics to match; tactics can then be raised independently. Overall 4 / tactics 10 retains tier-4 aim and reaction with tier-10 grenade accuracy and post-blast timing. Native tiers 0–3 offer their matching native behavior or enhanced tactics 4–10. Crossing into enhanced tactics also selects the existing BR/TCE loadout layer. In-room votes retain both values; crossing the native/enhanced boundary reloads the map with a warning.
 - Individual extra-respawn quotas, opening allowance 0–10, fixed or highest-allocated quota at the next objective.
 - Failed attacks and defenses restart the attack on that objective, add the configured allowance and refill personal quotas. Attack-to-defense preserves remaining lives.
 - Persistent HP, armor tier, enemy count, lives and objective status; kill confirmation only.
@@ -160,7 +166,7 @@ The settings tab shows required dependency status/source links on the left and f
 4. Install the compatible external medical plugin described below; setup does not fetch it.
 5. Open `InsurgencyLAN.exe`, refresh downloads, confirm dependencies, choose a Checkpoint map and start a local room. Routine play requires no game-console commands.
 
-See [INSTALL.md](docs/INSTALL.md) for an existing server or custom path. The launcher is in Chinese; this README provides an English usage guide.
+See [INSTALL.md](docs/INSTALL.md) for an existing server or custom path. Select **English** at the top right to switch the launcher immediately; the preference is stored separately from gameplay profiles. Pages, settings, messages and newly generated review summaries are localized. In-game HUD/chat strings are not fully translated by this release. Display settings remain untouched.
 
 ### Dependencies and medical support
 
@@ -186,7 +192,7 @@ On Windows with .NET Framework 4.x and PowerShell:
 
 ```powershell
 .\scripts\build.ps1 -SelfTest
-.\scripts\package.ps1 -Version 1.0.5
+.\scripts\package.ps1 -Version 1.0.6
 ```
 
 The build downloads a pinned official SourceMod SDK when no local scripting path is provided. `dist/` contains the complete Windows ZIP and SHA-256 checksum. The release omits personal profiles, server paths, logs, credentials and game/Workshop assets.

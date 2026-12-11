@@ -3,11 +3,14 @@
 #include "ai_buddy_qa.inc"
 #include "ai_posture_qa.inc"
 #include "ai_squad_fight_qa.inc"
+#include "ai_split_qa.inc"
 public Action AiQa(int args){
     for(int i=1;i<=MaxClients;i++)if(IsClientInGame(i)&&!IsFakeClient(i)){PrintToServer("AI_QA refused: real player connected");return Plugin_Handled;}
     char mode[24];GetCmdArg(1,mode,sizeof(mode));int enemy[2],count,ally;
     for(int i=1;i<=MaxClients;i++)if(IsClientInGame(i)&&IsPlayerAlive(i)){if(GetClientTeam(i)==2)ally=i;else if(AiEnemy(i)&&count<2)enemy[count++]=i;}
     PrintToServer("AI_QA state=%d enemies=%d ally=%d",GameRules_GetProp("m_iGameState"),count,ally);
+    if(StrEqual(mode,"split")){AiQaSplit();return Plugin_Handled;}
+    if(StrEqual(mode,"split_vote")){AiQaSplitVote();return Plugin_Handled;}
     if(StrEqual(mode,"squad_fight")){char option[16],level[16];GetCmdArg(2,option,sizeof(option));GetCmdArg(3,level,sizeof(level));AiQaFightStart(StringToInt(option),args>=3?StringToInt(level):7);return Plugin_Handled;}
     if(StrEqual(mode,"posture")){char level[16];GetCmdArg(2,level,sizeof(level));AiPostureQaStart(args>=2?StringToInt(level):7);return Plugin_Handled;}
     if(StrEqual(mode,"control")){AiQaControl();return Plugin_Handled;}

@@ -33,7 +33,7 @@ void AiIntelGive(int bot,const float pos[3],int subject){
     float dt=now-aiIntelSampleAt[bot];
     if(!fresh&&dt>=0.04)aiIntelHasVelocity[bot]=AiVelocityEstimate(aiIntelSamplePos[bot],pos,dt,aiIntelVelocity[bot],aiIntelHasVelocity[bot]);
     if(fresh||dt>=0.04){aiIntelSamplePos[bot]=pos;aiIntelSampleAt[bot]=now;}
-    float memory=AiMemoryDuration(aiIntelSeconds.FloatValue,AiTacticsTier(AiLevel(bot)),aiMemorySeconds.FloatValue);
+    float memory=AiMemoryDuration(aiIntelSeconds.FloatValue,AiTacticsTier(AiTacticalLevel(bot)),aiMemorySeconds.FloatValue);
     aiIntelPos[bot]=pos;aiIntelUntil[bot]=now+memory;aiIntelReportAt[bot]=now;aiIntelSubject[bot]=subject;AiRememberContact(bot,pos,memory);
     if(fresh)ReplayDecision(bot,"contact_acquired");
     #if defined LOCAL_LAN_TESTING
@@ -41,7 +41,7 @@ void AiIntelGive(int bot,const float pos[3],int subject){
     #endif
 }
 void AiIntelSpot(int observer,int target,const float position[3]){
-    if(!AiIntelEnabled()||AiLevel(observer)<4||!AiOpponent(observer,target))return;int subject=GetClientUserId(target);AiIntelGive(observer,position,subject);
+    if(!AiIntelEnabled()||AiTacticalLevel(observer)<4||!AiOpponent(observer,target))return;int subject=GetClientUserId(target);AiIntelGive(observer,position,subject);
     aiIntelSightReports+=AiShareReport(observer,subject,position);
 }
 void AiIntelSound(int entity,const char[] sample,const char[] entry,float volume,int level){
@@ -68,11 +68,11 @@ public void AiIntelShotDeferred(any userid){
     int client=GetClientOfUserId(userid);if(!(Human(client)||AiCombatBot(client))||!AiIntelEnabled()||aiShotSent[client]==aiShotSerial[client])return;aiShotSent[client]=aiShotSerial[client];
     bool audio=GetGameTime()-aiAudioAt[client]<0.12;float volume=audio?aiAudioVolume[client]:1.0;int level=audio?aiAudioLevel[client]:140;bool silent=audio&&aiAudioSilent[client];if(!audio)aiIntelAudioFallbacks++;
     float range=AiShotRadius(aiShotMetres.FloatValue,volume,level,silent,false);int firstEnemy,firstBuddy;
-    for(int bot=1;bot<=MaxClients;bot++)if(AiCombatBot(bot)&&AiOpponent(bot,client)&&IsPlayerAlive(bot)&&AiLevel(bot)>=4){
+    for(int bot=1;bot<=MaxClients;bot++)if(AiCombatBot(bot)&&AiOpponent(bot,client)&&IsPlayerAlive(bot)&&AiTacticalLevel(bot)>=4){
         float eyes[3];GetClientEyePosition(bot,eyes);float distance=GetVectorDistance(eyes,aiShotPos[client]);if(distance>range)continue;
         Handle trace=TR_TraceRayFilterEx(eyes,aiShotPos[client],MASK_SOLID,RayType_EndPoint,AiSoundTrace);bool blocked=TR_DidHit(trace);delete trace;
         if(distance>AiShotRadius(aiShotMetres.FloatValue,volume,level,silent,blocked))continue;
-        AiIntelGive(bot,aiShotPos[client],userid);AiNearHear(bot,aiShotPos[client],AiMemoryDuration(1.5,AiTacticsTier(AiLevel(bot)),aiMemorySeconds.FloatValue));aiIntelShotReports++;
+        AiIntelGive(bot,aiShotPos[client],userid);AiNearHear(bot,aiShotPos[client],AiMemoryDuration(1.5,AiTacticsTier(AiTacticalLevel(bot)),aiMemorySeconds.FloatValue));aiIntelShotReports++;
         if(AiEnemy(bot)&&firstEnemy==0)firstEnemy=bot;if(AiBuddy(bot)&&firstBuddy==0)firstBuddy=bot;
     }
     if(firstEnemy>0&&AiTeamWide())AiShareReport(firstEnemy,userid,aiShotPos[client]);
@@ -89,13 +89,13 @@ void AiIntelPoint(int bot,float point[3]){
 }
 float AiIntelElite(int bot){return aiEliteAim.BoolValue?AiBaseTier(AiLevel(bot)):0.0;}
 bool AiEliteCommand(int bot,float velocity[3],float angles[3],int &buttons){
-    if(!AiIntelEnabled()||!aiEliteAim.BoolValue||GetGameTime()>=aiIntelUntil[bot]||GetGameTime()-aiIntelReportAt[bot]>0.12+0.13*AiIntelElite(bot)||aiThrowState[bot]!=0||!AiIntelGun(bot))return false;
+    if(AiLevel(bot)<4||!AiIntelEnabled()||!aiEliteAim.BoolValue||GetGameTime()>=aiIntelUntil[bot]||GetGameTime()-aiIntelReportAt[bot]>0.12+0.13*AiIntelElite(bot)||aiThrowState[bot]!=0||!AiIntelGun(bot))return false;
     float point[3],eyes[3],direction[3],aim[3];point=aiIntelPos[bot];GetClientEyePosition(bot,eyes);MakeVectorFromPoints(eyes,point,direction);GetVectorAngles(direction,aim);
     if(FloatAbs(AiYawDelta(aim[0],angles[0]))>30.0||FloatAbs(AiYawDelta(aim[1],angles[1]))>30.0)return false;
     buttons&=~IN_ATTACK;aiEliteFrames++;return AiIntelAim(bot,velocity,angles,buttons);
 }
 bool AiIntelAim(int bot,float velocity[3],float angles[3],int &buttons){
-    if(!AiIntelEnabled()||GetGameTime()>=aiIntelUntil[bot]||aiThrowState[bot]!=0||!AiIntelGun(bot))return false;
+    if(AiLevel(bot)<4||!AiIntelEnabled()||GetGameTime()>=aiIntelUntil[bot]||aiThrowState[bot]!=0||!AiIntelGun(bot))return false;
     // The controller owns the trigger as well as aim. Native IN_ATTACK must
     // not leak through its reaction, reload, obstruction or burst-gap gates.
     aiGunOwned[bot]=true;buttons&=~IN_ATTACK;
@@ -122,7 +122,7 @@ bool AiIntelAim(int bot,float velocity[3],float angles[3],int &buttons){
 bool AiIntelTriggerOnNativeAim(int bot,int &buttons){
     // Called only when the native aim ray is already intersecting an opponent.
     // Keep that aim intact; do not drag it back to a stale shared position.
-    if(!AiIntelEnabled()||GetGameTime()>=aiIntelUntil[bot]||!AiIntelGun(bot))return false;
+    if(AiLevel(bot)<4||!AiIntelEnabled()||GetGameTime()>=aiIntelUntil[bot]||!AiIntelGun(bot))return false;
     float eyes[3];GetClientEyePosition(bot,eyes);float metres=GetVectorDistance(eyes,aiIntelPos[bot])/52.5;
     if(GetGameTime()-aiIntelSince[bot]<AiGunReaction(metres,AiLevel(bot)))return false;
     int held=GetEntPropEnt(bot,Prop_Send,"m_hActiveWeapon");if(GetEntProp(held,Prop_Send,"m_iClip1")<=0||(HasEntProp(held,Prop_Send,"m_bInReload")&&GetEntProp(held,Prop_Send,"m_bInReload"))||GetEntPropFloat(held,Prop_Send,"m_flNextPrimaryAttack")>GetGameTime()||GetEntPropFloat(bot,Prop_Data,"m_flNextAttack")>GetGameTime())return false;

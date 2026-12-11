@@ -8,7 +8,7 @@ float aiCoverUntil[MAXPLAYERS+1],aiCoverPressure[MAXPLAYERS+1],aiCoverHoldUntil[
 float aiCoverBadPos[MAXPLAYERS+1][3],aiCoverBadUntil[MAXPLAYERS+1];
 int aiCoverPlans,aiCoverEvades,aiCoverArrived,aiCoverPeeks,aiCoverAborts,aiCoverShotAlerts,aiCoverHitAlerts;
 void AiCoverInit(){aiCoverOn=CreateConVar("sm_tactical_ai_defensive_cover","1","Enhanced 4-10: cover/evasion before stationary gunfights");aiCoverRadius=CreateConVar("sm_tactical_ai_cover_radius","224","Local cover search radius, Source units",0,true,96.0,true,320.0);aiCoverHold=CreateConVar("sm_tactical_ai_cover_hold","1.2","Minimum guarded pause before a brief peek; suppression extends it",0,true,0.6,true,3.0);}
-bool AiCoverEnabled(int bot){return aiOn.BoolValue&&aiTce.BoolValue&&AiLevel(bot)>=4&&aiCoverOn.BoolValue;}
+bool AiCoverEnabled(int bot){return aiOn.BoolValue&&aiTce.BoolValue&&AiTacticalLevel(bot)>=4&&aiCoverOn.BoolValue;}
 void AiCoverReset(int bot){aiCoverState[bot]=0;aiCoverUntil[bot]=0.0;aiCoverPressure[bot]=0.0;aiCoverNext[bot]=0.0;aiCoverBadUntil[bot]=0.0;}
 void AiCoverReport(int bot,const float threat[3],bool pressure){
     if(!AiCoverEnabled(bot)||AiBomber(bot))return;float now=GetGameTime();

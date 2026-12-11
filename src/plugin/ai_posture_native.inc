@@ -31,7 +31,7 @@ int AiPostureNativeOwner(Address shared){
 public MRESReturn AiPostureNativeReset(Address shared){
     int bot=AiPostureNativeOwner(shared);
     if(bot==0||!aiPostureReady[bot]||GameRules_GetProp("m_iGameState")!=4||GetEntityMoveType(bot)!=MOVETYPE_WALK)return MRES_Ignored;
-    if(!aiOn.BoolValue||AiLevel(bot)<4||AiBomber(bot))AiPostureGate(bot,AiStance(bot),0,GetGameTime(),false);
+    if(!aiOn.BoolValue||AiTacticalLevel(bot)<4||AiBomber(bot))AiPostureGate(bot,AiStance(bot),0,GetGameTime(),false);
     // ResetStance clears the transition timer and snaps current stance to 0.
     // In a live walking bot, route it through the desired stance instead so
     // normal game movement performs the approved transition. Spawn/death and

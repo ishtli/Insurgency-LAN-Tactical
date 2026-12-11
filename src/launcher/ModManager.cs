@@ -105,6 +105,9 @@ public sealed class SessionProfile {
     public string Map {get;set;}
     public int Enemies {get;set;}
     public int Difficulty {get;set;}
+    // Null follows the overall tier. An explicit override may only raise tactics.
+    public int? TacticalDifficulty {get;set;}
+    [ScriptIgnore] public int EffectiveTacticalDifficulty {get{return TacticalDifficulty??Difficulty;}}
     public int FriendlyBots {get;set;}
     public int MaxRounds {get;set;}
     public bool FriendlyFire {get;set;}
@@ -119,7 +122,7 @@ public sealed class SessionProfile {
     public bool RequiresPlugin(string id){return Enabled(id)&&ModuleSpec.Find(id).ServerPlugin&&(id!="feedback"||Toggle("feedback","killText")||Toggle("feedback","killSound"));}
     public bool NeedsServer {get{return Modules.Any(m=>RequiresPlugin(m.Id));}}
     public static SessionProfile Create(string name,bool assisted) {
-        var p=new SessionProfile {Schema=14,Name=name,Map="ministry_coop",Enemies=15,Difficulty=assisted?6:1,FriendlyBots=0,MaxRounds=10,FriendlyFire=true};
+        var p=new SessionProfile {Schema=15,Name=name,Map="ministry_coop",Enemies=15,Difficulty=assisted?6:1,FriendlyBots=0,MaxRounds=10,FriendlyFire=true};
         foreach(var spec in ModuleSpec.All){var state=new ModuleState {Id=spec.Id,Enabled=spec.DefaultEnabled&&(!spec.ServerPlugin||assisted)&&(!AiEnhancements.Ids.Contains(spec.Id)||assisted)};foreach(var s in spec.Settings)state.Options[s.Key]=s.Default;p.Modules.Add(state);}
         if(!assisted){p.Module("feedback").Enabled=true;p.Module("feedback").Options["killText"]="0";p.Module("feedback").Options["killSound"]="0";}
         return p;
@@ -134,10 +137,11 @@ public sealed class SessionProfile {
     }
     public SessionProfile Clone(){return ProfileStore.Decode(ProfileStore.Encode(this));}
     public void Validate() {
-        if(Schema!=14)throw new InvalidDataException("不支持的预设版本。");
+        if(Schema!=15)throw new InvalidDataException("不支持的预设版本。");
         if(String.IsNullOrWhiteSpace(Name)||Name.Length>60||Name.Any(Char.IsControl))throw new InvalidDataException("预设名称必须为 1–60 个字符。");
         if(!LocalContent.SafeToken(Map))throw new InvalidDataException("地图名称无效。");
         if(Enemies<1||Enemies>40||Difficulty<0||Difficulty>10||FriendlyBots<0||FriendlyBots>MaxFriendlyBots||MaxRounds<1||MaxRounds>100)throw new InvalidDataException("预设中的人数、难度或轮数超出范围。");
+        if(EffectiveTacticalDifficulty<Difficulty||EffectiveTacticalDifficulty>10||(EffectiveTacticalDifficulty<4&&EffectiveTacticalDifficulty!=Difficulty))throw new InvalidDataException("战术难度须与总体相同，或上调到更高的 4–10 档。");
         if(Modules==null||Modules.Count!=ModuleSpec.All.Length||Modules.Select(m=>m.Id).Distinct().Count()!=Modules.Count)throw new InvalidDataException("预设的模组清单不完整或有重复。");
         foreach(var spec in ModuleSpec.All) {
             var state=Modules.SingleOrDefault(m=>m.Id==spec.Id);if(state==null||state.Options==null||state.Options.Count!=spec.Settings.Length)throw new InvalidDataException("预设模组选项不完整："+spec.Name);
@@ -145,7 +149,7 @@ public sealed class SessionProfile {
         }
         if(!Enabled("armory35")&&(Enabled("healthkit")||Enabled("bomber")))throw new InvalidDataException("医疗包和自爆兵需要启用 35AB。");
         if(!Enabled("armory35")&&(Enabled("br1loadout")||Enabled("tcebehavior")))throw new InvalidDataException("敌方配装和 TCE 行为适配需要启用 35AB。");
-        if(Difficulty>=4&&!Enabled("aiperception"))throw new InvalidDataException("难度 4–10 需要启用 AI 感知增强模块。");
+        if(EffectiveTacticalDifficulty>=4&&!Enabled("aiperception"))throw new InvalidDataException("难度 4–10 需要启用 AI 感知增强模块。");
     }
     public ModSpec Theater() {
         if(!Enabled("armory35"))return ModSpec.Create().Single(m=>m.Id=="");
@@ -158,7 +162,8 @@ public sealed class SessionProfile {
 public static class ProfileStore {
     private static JavaScriptSerializer Json(){return new JavaScriptSerializer {MaxJsonLength=131072,RecursionLimit=20};}
     public static string Encode(SessionProfile p){p.Validate();return Json().Serialize(p);}
-    public static SessionProfile Decode(string text){if(text==null||text.Length>131072)throw new InvalidDataException("预设文件过大。");var p=Json().Deserialize<SessionProfile>(text);if(p==null)throw new InvalidDataException("空预设。");Migrate(p);MigrateAi(p);MigrateUnified(p);MigrateTactics(p);MigrateSquad(p);MigrateIntel(p);MigrateElite(p);MigrateDefense(p);MigrateTeamwork(p);MigrateReplay(p);MigrateFriendlyLimit(p);p.Validate();return p;}
+    public static SessionProfile Decode(string text){if(text==null||text.Length>131072)throw new InvalidDataException("预设文件过大。");var p=Json().Deserialize<SessionProfile>(text);if(p==null)throw new InvalidDataException("空预设。");Migrate(p);MigrateAi(p);MigrateUnified(p);MigrateTactics(p);MigrateSquad(p);MigrateIntel(p);MigrateElite(p);MigrateDefense(p);MigrateTeamwork(p);MigrateReplay(p);MigrateFriendlyLimit(p);MigrateDifficultySplit(p);p.Validate();return p;}
+    private static void MigrateDifficultySplit(SessionProfile p){if(p.Schema!=14)return;p.TacticalDifficulty=null;p.Schema=15;}
     private static void MigrateFriendlyLimit(SessionProfile p){if(p.Schema!=13)return;if(p.FriendlyBots==3)p.FriendlyBots=SessionProfile.MaxFriendlyBots;p.Schema=14;}
     private static void MigrateReplay(SessionProfile p){
         if(p.Schema!=12)return;

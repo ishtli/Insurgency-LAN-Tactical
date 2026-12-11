@@ -10,11 +10,13 @@
 
 下载并完整解压 Windows 发布 ZIP，双击 `SetupServer.cmd`。这个命令窗口只负责首次准备，确认后下载官方 SteamCMD、专用服务器 App 237410、Metamod 和 SourceMod，并复制本项目的生产插件及 gamedata。它不启动游戏，不配置公网访问，也不替你订阅工坊。
 
-默认服务端目录：`%LOCALAPPDATA%\InsurgencyLAN\server`。安装器把实际目录写入启动器同目录的 `server-path.txt`。不要分享这个本机配置文件。
+默认服务端目录：`%LOCALAPPDATA%\InsurgencyLAN\server`。安装器依次采用显式 `-ServerRoot`、`INSURGENCY_LAN_SERVER_ROOT` 环境变量、同目录已有的 `server-path.txt`，最后才使用默认目录；路径文件中的相对路径按启动器目录解析。成功后将实际目录写回 `server-path.txt`。不要分享这个本机配置文件。
 
-安装器跳过已经存在的 SourceMod / Metamod 运行时；替换本项目插件和 gamedata 前会保存备份。若该目录的服务器正在运行，会中止安装。缺件、下载校验失败或 SteamCMD 未完成时不会报告安装成功。
+安装器保留完整的既有 SourceMod / Metamod 运行时；检查实际 DLL、SDKTools、SDKHooks、DHooks 和已安装地图，不能只靠目录存在判定成功。检测到残缺运行时会报告缺失文件，避免覆盖原有配置。替换本项目插件和 gamedata 前保存备份；该目录的服务器运行时中止安装。
 
-另须安装 [兼容的 Lua Health Kit](DEPENDENCIES.md) 到服务端插件目录。本版将医疗包设为必需项，但首次安装器和公开 ZIP 不包含该外部插件。完成运行时安装后，还应在启动器确认四项工坊及医疗依赖齐备。
+1.0.6 会先更新 Steam 应用元数据，再下载／校验专用服务器。失败最多重试三次，保留已有下载进度，并显示 SteamCMD 日志位置；失败时不改启动器的服务器路径。CMD 使用系统 Windows PowerShell，清除从 PowerShell 7 继承的不兼容模块搜索路径。结束时窗口保留，错误退出码不会被暂停命令覆盖。
+
+另须安装 [兼容的 Lua Health Kit](DEPENDENCIES.md) 到服务端插件目录。本版将医疗包设为必需项，但首次安装器和公开 ZIP 不包含该外部插件。缺少时安装器明确显示 `NOT READY TO PLAY`、目标插件目录和来源说明；运行时安装完成不代表医疗包已准备好。还需在启动器确认四项工坊及医疗依赖齐备。
 
 ### 已有服务端 / 自定义目录
 
@@ -27,6 +29,8 @@
 也可从终端执行以下可选命令：
 
 ```powershell
+# CMD 也支持将参数传给安装器：
+.\SetupServer.cmd -ServerRoot 'E:\Games\InsurgencyServer'
 # 已下载服务端，只安装缺少的运行时与项目插件：
 .\scripts\setup-server.ps1 -ServerRoot 'E:\Games\InsurgencyServer' -SkipServerDownload
 # 只读检查，不下载、不复制、不写路径文件：
@@ -34,6 +38,12 @@
 ```
 
 `SetupServer.cmd` 中的 PowerShell 执行策略参数仅用于这个脚本进程，不持久修改系统策略。脚本下载源和哈希均可在 `dependencies.json` 审阅；不要求关闭防病毒。若官方归档发生变化导致哈希不符，请检查官方来源并等待维护者更新固定版本，不要直接绕过哈希检查。
+
+### 启动器语言与难度
+
+右上角选择简体中文或 English，立即切换，语言偏好单独保存在 `%LOCALAPPDATA%\InsurgencyLAN\ui-language.txt`。也可用 `InsurgencyLAN.exe --language en` 或 `--language zh-CN` 临时指定本次语言。没有已保存选择时按 Windows 界面语言选择。
+
+总体难度负责枪法和开火反应；选择总体时右侧战术值自动同步，随后可以单独调高战术。预设 schema 15 中 `TacticalDifficulty: null` 表示跟随总体；具体数字表示更高战术档位。旧预设自动迁移为跟随，不改变原档位。切换界面语言不会修改这些值，也不改游戏分辨率。
 
 ### 工坊、地图与联机
 
@@ -51,10 +61,14 @@ Extract the complete Windows release. `SetupServer.cmd` prompts before downloadi
 
 For an existing server, put its root directory in a one-line `server-path.txt` next to the launcher. Relative paths are resolved against the launcher folder. `INSURGENCY_LAN_SERVER_ROOT` overrides that file; a recognized legacy D-drive installation is used only when no explicit setting exists. Restart the launcher after changing its location.
 
-The setup script preserves existing runtimes, backs up replaced project plugins/gamedata and refuses to update a running server. Advanced options: `-SkipServerDownload` for an installed Valve server; `-ValidateOnly` for a read-only prerequisite check.
+The setup script uses an explicit `-ServerRoot`, then the environment override, then an existing `server-path.txt`, otherwise LocalAppData. It preserves complete runtimes, checks real DLLs/extensions/maps, backs up replaced project plugins/gamedata and refuses to update a running server. Partial runtimes fail with the missing file identified. Advanced options: `-SkipServerDownload` for an installed Valve server; `-ValidateOnly` for a read-only file prerequisite check, not a gameplay test. Arguments can also be passed through `SetupServer.cmd`.
 
-Install the compatible external Lua Health Kit separately as described in [DEPENDENCIES.md](DEPENDENCIES.md). It is mandatory but not fetched or bundled. Check Workshop and medical readiness in the launcher after runtime setup.
+In 1.0.6, Steam application metadata is refreshed before validation; up to three attempts retain downloaded data and report the log path. The CMD wrapper isolates system Windows PowerShell from inherited PowerShell 7 module paths, keeps the result visible and preserves failure exit codes.
+
+Install the compatible external Lua Health Kit separately as described in [DEPENDENCIES.md](DEPENDENCIES.md). It is mandatory but not fetched or bundled. If missing, setup prints `NOT READY TO PLAY`, the plugin destination and source instructions. Check Workshop and medical readiness in the launcher after runtime setup.
 
 The CMD wrapper's execution-policy argument is process-local. Review its source and the official URLs/hashes in `dependencies.json`. Do not bypass a failed hash check or disable antivirus to install it.
 
 Subscribe to the Workshop dependencies through Steam, wait for download completion, then refresh the launcher. Selected maps must also have server/navigation resources. Native LAN discovery and direct Tailscale IP/link joining are separate mechanisms. Full second-client adapter/resource delivery remains unverified.
+
+Switch Chinese/English at the launcher's top right, or use `InsurgencyLAN.exe --language en` / `--language zh-CN` for a one-run override. The UI preference is stored separately in `%LOCALAPPDATA%\InsurgencyLAN\ui-language.txt`. Changing overall difficulty synchronizes tactics; the adjacent selector can then raise tactics independently. Schema 15 stores `TacticalDifficulty: null` for coupled behavior, or a higher explicit tier. Legacy profiles migrate to coupled behavior. Language switching does not change profiles or game display settings.

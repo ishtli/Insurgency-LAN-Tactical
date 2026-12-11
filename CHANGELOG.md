@@ -1,5 +1,17 @@
 # 更新记录 / Changelog
 
+## 1.0.6 / v1.0.6
+
+- 首页新增独立战术难度。总体档位控制枪法、反应与点射节奏，选择总体时同步战术；战术可另行上调，改变投掷执行与爆炸后推进时机。默认同步时保持旧版对应档位。
+- 旧预设迁移为总体／战术同步；新增值保存在预设中。局内增加战术投票，个人及友军的两种档位写入复盘；地图配置重载保留已投票的两项设置。
+- 启动器支持简体中文／English 即时切换；覆盖四个页面、选择项、依赖状态、提示及复盘摘要，不改变用户预设、AI 参数或显示设置。
+- 修复首次安装 CMD 继承 PowerShell 7 模块路径后找不到校验命令、失败被 `pause` 改成成功退出码的问题。结束时保留窗口便于阅读结果。
+- 安装前读取已选服务端目录；更新 Steam 应用元数据、最多重试三次并保留下载进度；校验实际 DLL、DHooks、地图和安装清单，明确提示缺少的医疗依赖。
+- 沿用 1.0.5 的友军上限、掩护、跟随和姿态规则。**友军 AI 尚未完成。** 医疗包仍需单独安装；没有新增工坊依赖。
+- [更新说明](docs/RELEASE_NOTES_1.0.6.md) · [验证记录](docs/VALIDATION_1.0.6.md)
+
+English: split overall/shooting from upward-only tactical upgrades; preserve coupled legacy profiles, persist both voted tiers and include them in replay records. Add live Chinese/English launcher switching. Repair first-run CMD module-path and exit-code handling, respect the selected server folder, retry Steam metadata/download failures and validate actual runtime files. Medical support remains a separate required install. **Friendly AI is still unfinished.**
+
 ## 1.0.5 / v1.0.5
 
 - 改善跨楼层和复杂转角跟随：组合原生导航、玩家实际路线与可通行选位，允许安全抄近路，不要求相同楼层或台阶。

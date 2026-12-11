@@ -53,7 +53,7 @@ void AiTacticsReset(int client){
     aiRushUntil[client]=0.0;aiRushStart[client]=0.0;aiThrowErrorAt[client]=0.0;
 }
 void AiRememberContact(int bot,const float pos[3],float memory){
-    if(!aiOn.BoolValue||AiLevel(bot)<4)return;
+    if(!aiOn.BoolValue||AiTacticalLevel(bot)<4)return;
     float now=GetGameTime();if(now>aiContactUntil[bot]||GetVectorDistance(pos,aiContactPos[bot])>180.0)aiContactSince[bot]=now;
     aiContactPos[bot]=pos;aiContactUntil[bot]=now+memory;
 }
@@ -66,7 +66,7 @@ bool AiObserveNativeShot(int bot,int buttons,const float angles[3]){
     float start[3],heading[3],end[3];GetClientEyePosition(bot,start);GetAngleVectors(angles,heading,NULL_VECTOR,NULL_VECTOR);ScaleVector(heading,5000.0);AddVectors(start,heading,end);
     Handle trace=TR_TraceRayFilterEx(start,end,MASK_SHOT,RayType_EndPoint,AiShotTrace,bot);int target=TR_GetEntityIndex(trace);
     bool focus=AiOpponent(bot,target)&&IsPlayerAlive(target);
-    if(focus&&AiLevel(bot)>=4&&aiFastVision.BoolValue){float visibleEye[3];GetClientEyePosition(target,visibleEye);if(AiVisionBlocked(bot,start,visibleEye))focus=false;}
+    if(focus&&AiTacticalLevel(bot)>=4&&aiFastVision.BoolValue){float visibleEye[3];GetClientEyePosition(target,visibleEye);if(AiVisionBlocked(bot,start,visibleEye))focus=false;}
     // A real opponent intersecting the native view ray is an observed sighting,
     // even before the engine chooses to fire. Share only that visible snapshot.
     if(focus){
@@ -163,7 +163,7 @@ bool AiSelectThrow(int bot,const float report[3],float landing[3],float aim[3],f
     float desired[3];desired=report;
     if(graded){
         if(GetGameTime()>=aiThrowErrorAt[bot]){aiThrowErrorAt[bot]=GetGameTime()+2.0;aiThrowErrorAngle[bot]=GetRandomFloat(-FLOAT_PI,FLOAT_PI);aiThrowErrorRadius[bot]=SquareRoot(GetRandomFloat(0.0,1.0));}
-        float error=AiThrowErrorUnits(length/52.5,AiEliteTier(AiLevel(bot)))*aiThrowErrorRadius[bot];desired[0]+=Cosine(aiThrowErrorAngle[bot])*error;desired[1]+=Sine(aiThrowErrorAngle[bot])*error;
+        float error=AiThrowErrorUnits(length/52.5,AiEliteTier(AiTacticalLevel(bot)))*aiThrowErrorRadius[bot];desired[0]+=Cosine(aiThrowErrorAngle[bot])*error;desired[1]+=Sine(aiThrowErrorAngle[bot])*error;
     }
     // Alternate landing points must have a clear arc AND a clear line to the
     // frozen report. This does not trace or follow a hidden player's entity.
@@ -176,7 +176,7 @@ bool AiSelectThrow(int bot,const float report[3],float landing[3],float aim[3],f
     }aiThrowNoArc++;return false;
 }
 bool AiThrowMayCancel(int bot){
-    if(AiLevel(bot)<4)return GetGameTime()<aiNativeFocusUntil[bot]||GetGameTime()<aiCoverPressure[bot];
+    if(AiTacticalLevel(bot)<4)return GetGameTime()<aiNativeFocusUntil[bot]||GetGameTime()<aiCoverPressure[bot];
     if(AiThrowNeedsGun(bot))return true;
     float eyes[3];GetClientEyePosition(bot,eyes);return GetGameTime()<aiContactUntil[bot]&&GetVectorDistance(eyes,aiContactPos[bot])<260.0;
 }
@@ -191,7 +191,7 @@ bool AiTurnTo(int bot,float angles[3],const float target[3],float speed){
     float step=speed*dt;
     for(int axis=0;axis<2;axis++){float delta=AiYawDelta(target[axis],current[axis]);if(delta>step)delta=step;else if(delta< -step)delta=-step;angles[axis]=AiYawDelta(current[axis]+delta,0.0);}
     if(own){aiThrowFacing[bot]=angles;aiThrowFaceAt[bot]=now;}
-    if((AiLevel(bot)>=4||aiThrowState[bot]>=2)&&AiCombatBot(bot)&&IsPlayerAlive(bot)&&!AiBomber(bot))TeleportEntity(bot,NULL_VECTOR,angles,NULL_VECTOR);
+    if((AiTacticalLevel(bot)>=4||aiThrowState[bot]>=2)&&AiCombatBot(bot)&&IsPlayerAlive(bot)&&!AiBomber(bot))TeleportEntity(bot,NULL_VECTOR,angles,NULL_VECTOR);
     return FloatAbs(AiYawDelta(target[0],angles[0]))<5.0&&FloatAbs(AiYawDelta(target[1],angles[1]))<6.0;
 }
 public Action AiGrenadeThrown(Event event,const char[] name,bool dontBroadcast){
@@ -199,8 +199,8 @@ public Action AiGrenadeThrown(Event event,const char[] name,bool dontBroadcast){
     int entity=event.GetInt("entityid");if(entity>MaxClients&&entity<sizeof(aiGrenadeOwner)&&IsValidEntity(entity)){aiGrenadePlanned[entity]=aiThrowState[bot]>0;aiGrenadeGoal[entity]=aiThrowTarget[bot];RequestFrame(AiLogGrenadeLaunch,EntIndexToEntRef(entity));}
     aiThrowWaitAt[bot]=0.0;aiThrowReadyUntil[bot]=0.0;
     if(AiBuddy(bot))AiBuddyWarningAudit(bot);
-    float tier=AiTacticsTier(AiLevel(bot));aiThrowAfter[bot]=GetGameTime()+16.0-11.0*tier-2.5*tier;
-    if(aiThrowState[bot]>0){aiThrowsConfirmed++;aiThrowState[bot]=4;aiThrowPhaseAt[bot]=GetGameTime();LogMessage("AI_COUNTERCLEAR_THROW bot=%d tier=%d",bot,AiLevel(bot));}
+    float tier=AiTacticsTier(AiTacticalLevel(bot));aiThrowAfter[bot]=GetGameTime()+16.0-11.0*tier-2.5*tier;
+    if(aiThrowState[bot]>0){aiThrowsConfirmed++;aiThrowState[bot]=4;aiThrowPhaseAt[bot]=GetGameTime();LogMessage("AI_COUNTERCLEAR_THROW bot=%d tier=%d",bot,AiTacticalLevel(bot));}
     // Multiple live grenades from one thrower must not overwrite one another.
     if(entity>MaxClients&&entity<sizeof(aiGrenadeOwner)&&IsValidEntity(entity)){char classname[64];GetEntityClassname(entity,classname,sizeof(classname));bool supported=StrEqual(classname,"grenade_f1")||StrEqual(classname,"grenade_m67")||StrEqual(classname,"grenade_m84");if(supported){aiGrenadeOwner[entity]=GetClientUserId(bot);aiGrenadeRef[entity]=EntIndexToEntRef(entity);aiGrenadeAt[entity]=GetGameTime();if(HasEntProp(entity,Prop_Data,"m_flGravity")){float scale=GetEntPropFloat(entity,Prop_Data,"m_flGravity");if(scale>0.05&&scale<=2.0)aiThrowGravity=scale;}}}
     return Plugin_Continue;
@@ -213,14 +213,14 @@ public void AiLogGrenadeLaunch(any ref){
 public Action AiGrenadeDetonate(Event event,const char[] name,bool dontBroadcast){
     int entity=event.GetInt("entityid");if(entity<=MaxClients||entity>=sizeof(aiGrenadeOwner)||aiGrenadeOwner[entity]==0)return Plugin_Continue;
     int bot=GetClientOfUserId(aiGrenadeOwner[entity]);float age=GetGameTime()-aiGrenadeAt[entity];bool reused=IsValidEntity(entity)&&EntIndexToEntRef(entity)!=aiGrenadeRef[entity];aiGrenadeOwner[entity]=0;
-    if(reused||age<0.0||age>10.0||!AiEnemy(bot)||!aiOn.BoolValue||AiLevel(bot)<4||!aiTce.BoolValue)return Plugin_Continue;
+    if(reused||age<0.0||age>10.0||!AiEnemy(bot)||!aiOn.BoolValue||AiTacticalLevel(bot)<4||!aiTce.BoolValue)return Plugin_Continue;
     float blast[3];blast[0]=event.GetFloat("x");blast[1]=event.GetFloat("y");blast[2]=event.GetFloat("z");
     if(blast[0]==0.0&&blast[1]==0.0&&blast[2]==0.0&&entity>MaxClients&&IsValidEntity(entity))GetEntPropVector(entity,Prop_Send,"m_vecOrigin",blast);
     if(blast[0]==0.0&&blast[1]==0.0&&blast[2]==0.0)return Plugin_Continue;
     float now=GetGameTime();int assigned,nearContact,rangeRejected,pressureRejected;
     for(int mate=1;mate<=MaxClients&&assigned<2;mate++)if(AiEnemy(mate)&&IsPlayerAlive(mate)&&!AiBomber(mate)&&aiThrowState[mate]==0&&now<aiContactUntil[mate]&&GetVectorDistance(aiContactPos[mate],blast)<420.0){
         nearContact++;float feet[3];GetClientAbsOrigin(mate,feet);float range=GetVectorDistance(feet,blast);if(range<180.0||range>900.0){rangeRejected++;continue;}if(now<aiCoverPressure[mate]){pressureRejected++;continue;}
-        aiRushPoint[mate]=blast;aiRushStart[mate]=now+AiRushDelay(AiEliteTier(AiLevel(mate)));aiRushUntil[mate]=now+1.8;aiRushPlans++;assigned++;ReplayDecision(mate,"rush_after_blast");
+        aiRushPoint[mate]=blast;aiRushStart[mate]=now+AiRushDelay(AiEliteTier(AiTacticalLevel(mate)));aiRushUntil[mate]=now+1.8;aiRushPlans++;assigned++;ReplayDecision(mate,"rush_after_blast");
     }
     char row[384];FormatEx(row,sizeof(row),",\"userid\":%d,\"entity\":%d,\"planned\":%d,\"landing_error\":%.1f,\"near_contact\":%d,\"range_rejected\":%d,\"pressure_rejected\":%d,\"assigned\":%d",GetClientUserId(bot),entity,aiGrenadePlanned[entity],aiGrenadePlanned[entity]?GetVectorDistance(blast,aiGrenadeGoal[entity]):-1.0,nearContact,rangeRejected,pressureRejected,assigned);ReplayRow("ai_blast_response",row);
     if(assigned>0)LogMessage("AI_GRENADE_RUSH thrower=%d assigned=%d",bot,assigned);
@@ -280,10 +280,10 @@ bool AiFinishThrow(int bot,int &buttons,float velocity[3],float angles[3],int &w
     return true;
 }
 bool AiGrenadeCommand(int bot,int &buttons,float velocity[3],float angles[3],int &weapon){
-    float now=GetGameTime(),tier=AiTacticsTier(AiLevel(bot));int phase=aiThrowState[bot];
+    float now=GetGameTime(),tier=AiTacticsTier(AiTacticalLevel(bot));int phase=aiThrowState[bot];
     if(phase==2||phase==3||phase==5)return AiFinishThrow(bot,buttons,velocity,angles,weapon);
     if(phase==4){int restore=EntRefToEntIndex(aiReturnRef[bot]);if(restore<=MaxClients||!IsValidEntity(restore))restore=AiBestGun(bot);if(restore>MaxClients)weapon=restore;buttons&=~(IN_ATTACK|IN_ATTACK2);if(now-aiThrowPhaseAt[bot]>0.30)aiThrowState[bot]=0;return true;}
-    if(!aiOn.BoolValue||AiLevel(bot)<4||!aiTce.BoolValue||!aiGrenades.BoolValue||!aiCounterclear.BoolValue||AiBuddy(bot)&&!AiBuddyCanThrow(bot)){if(phase>0){ReplayDecision(bot,"throw_cancel_policy_or_follow");AiCancelThrow(bot,buttons,weapon);return true;}return false;}
+    if(!aiOn.BoolValue||AiTacticalLevel(bot)<4||!aiTce.BoolValue||!aiGrenades.BoolValue||!aiCounterclear.BoolValue||AiBuddy(bot)&&!AiBuddyCanThrow(bot)){if(phase>0){ReplayDecision(bot,"throw_cancel_policy_or_follow");AiCancelThrow(bot,buttons,weapon);return true;}return false;}
     if(AiThrowNeedsGun(bot)){aiThrowReadyUntil[bot]=0.0;aiThrowWaitAt[bot]=0.0;if(phase==1){aiThrowSelfDefense++;ReplayDecision(bot,"throw_cancel_self_defense");AiCancelThrow(bot,buttons,weapon);return true;}return false;}
     if(phase==0){
         if(now<aiThrowAfter[bot]||now<aiThrowPlanAfter[bot]||now>=aiContactUntil[bot]||now-aiContactSince[bot]<0.20||(buttons&(IN_JUMP|IN_RELOAD)))return false;

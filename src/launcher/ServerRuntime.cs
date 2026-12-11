@@ -55,14 +55,14 @@ public static class ManagedServer {
         var required=new List<string>();if(p.Enabled("healthkit"))required.Add("Lua Health Kit");if(p.Enabled("bomber"))required.Add("SuicideBomber");if(p.RequiresPlugin("hud")||p.RequiresPlugin("feedback")||p.RequiresPlugin("stage")||p.RequiresPlugin("botvote")||p.RequiresPlugin("aiperception")||p.RequiresPlugin("tcebehavior")||p.RequiresPlugin("replay"))required.Add("Local Tactical Assist");
         var missing=required.Where(name=>!Regex.IsMatch(listing,@"^\s*\d+\s+\"""+Regex.Escape(name)+@"\""\s+\([^\r\n]+\)\s+by\s",RegexOptions.Multiline)).ToArray();
         if(missing.Length>0)throw new IOException("插件未成功加载："+String.Join("、",missing)+"。本次不启动不完整的辅助规则。");
-        if(p.RequiresPlugin("stage")||p.RequiresPlugin("aiperception")||p.RequiresPlugin("tcebehavior")||p.RequiresPlugin("replay")){var match=Regex.Match(listing,"\\\"Local Tactical Assist\\\"\\s+\\(([^)]+)\\)");Version version;Version minimum=new Version(1,0,5);if(!match.Success||!Version.TryParse(match.Groups[1].Value,out version)||version<minimum)throw new IOException("当前 AI 选项需要 Local Tactical Assist "+minimum+" 或更新版本，请使用本版本启动器及配套 server-plugins。");}
+        if(p.RequiresPlugin("stage")||p.RequiresPlugin("aiperception")||p.RequiresPlugin("tcebehavior")||p.RequiresPlugin("replay")){var match=Regex.Match(listing,"\\\"Local Tactical Assist\\\"\\s+\\(([^)]+)\\)");Version version;Version minimum=new Version(1,0,6);if(!match.Success||!Version.TryParse(match.Groups[1].Value,out version)||version<minimum)throw new IOException("当前 AI 选项需要 Local Tactical Assist "+minimum+" 或更新版本，请使用本版本启动器及配套 server-plugins。");}
     }
     public static void AssertRuntime(SessionProfile profile,string output){
         if(!NeedsTacticalCore(profile))return;
-        var match=Regex.Match(output,@"(?m)^TACTICAL_RUNTIME version=([0-9.]+) native_navigation=([01]) pickup_guard=([01]) posture_gate=([01])\s*$");
+        var match=Regex.Match(output,@"(?m)^TACTICAL_RUNTIME version=([0-9.]+) native_navigation=([01]) pickup_guard=([01]) posture_gate=([01]) split_difficulty=([01])\s*$");
         if(!match.Success)throw new RuntimeDependencyException("服务端没有返回新版功能检查结果，请更新完整配套插件后重开房间。");
         var missing=new List<string>();if(match.Groups[2].Value!="1")missing.Add("友军导航");if(match.Groups[3].Value!="1")missing.Add("拾取保枪");if(match.Groups[4].Value!="1")missing.Add("Bot 姿态限制");
-        if(missing.Count>0)throw new RuntimeDependencyException("配套接口未正确加载："+String.Join("、",missing)+"。请完整更新 server-plugins 及 gamedata 后重开房间。");
+        if(match.Groups[5].Value!="1")missing.Add("独立战术难度");if(missing.Count>0)throw new RuntimeDependencyException("配套接口未正确加载："+String.Join("、",missing)+"。请完整更新 server-plugins 及 gamedata 后重开房间。");
     }
     public static Dictionary<string,List<int>> ArmorIds(string output){
         var result=new Dictionary<string,List<int>>{{"light",new List<int>()},{"heavy",new List<int>()}};

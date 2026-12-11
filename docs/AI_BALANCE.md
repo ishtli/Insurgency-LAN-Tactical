@@ -2,6 +2,16 @@
 
 ## 玩家预期
 
+### 1.0.6：枪法与战术分开
+
+首页选择“总体难度 / 枪法”时，“战术难度”自动同步；之后可以只提高战术。总体控制瞄准误差、开火等待、转向／跟踪、后坐力补偿、射击位置预测和点射间隔。战术控制既有战术体系的启用，以及投掷误差和爆炸后推进时机。4–10 共享的视听、记忆、掩体、切角、信息共享与安全检查继续保留，不靠隐藏信息增减来分档。
+
+例如总体 4、战术 10：下表的开火等待取 4 档，投掷误差与爆炸后等待取 10 档。两项都为 4 则维持原 4 档；两项都为 10 则维持原顶档。上调战术会改变遭遇节奏，不能承诺整体战斗 TTK 不变，但不会顺带提高射击控制参数。
+
+原版 0–3 的原生行为只支持同步。也可为这些枪法档位叠加增强战术 4–10，此时启用 BR/TCE 配装及战术控制，但保留原生枪法，不接管增强射击控制器。局内跨越原版／增强层会重载当前地图。战术值不能低于总体档位。
+
+友军分别对两个数值使用下文的降档映射：总体 4／战术 10 对应友军枪法 4／战术 8。友军跟随、持枪掩护、后方射界、投掷预警和两名上限不因拆分取消。
+
 0–3 保留原版 AB 难度。4–10 共用感知、听声快照、信息共享、掩体和小队配合；主要改变执行质量。4 档给快速探头、转移和准确射击留下空间，但持续站在敌人面前会被逐渐修正瞄准并受到压制。10 档以高水平玩家的快速头胸射击和及时反清为目标，不用直接修改命中结果或伤害来达成。
 
 1.0.3 将 1.0.2 的 **4 档枪法与反应放到新 7 档**。新 4–6 增加瞄准误差、反应等待和短点射间隔；10 保留原有顶档射击参数。感知、信息共享和各档既有投掷 / 爆炸后推进参数保持原来的分档。以下是控制器设计值，不是实测 TTK。
@@ -51,6 +61,10 @@
 旧版真人枪法样本见 [1.0.2 验证记录](VALIDATION_1.0.2.md)，不能当作新 4–6 档的实测结果。本次未启动游戏客户端；后台移动、控制器与音效检查见 [1.0.3 验证记录](VALIDATION_1.0.3.md)。
 
 ## English
+
+Version 1.0.6 separates **Overall / shooting** from **AI tactics**. Changing overall synchronizes tactics; a separate override may then raise it. Aim error, response, tracking/turn rate, recoil compensation, firing prediction and burst gaps use the shooting tier. Grenade error and post-blast push timing use the tactical tier; enhanced perception/teamwork and safety remain shared. Overall 4 / tactics 10 takes its reaction from row 4 and grenade/push parameters from row 10. Equal tiers preserve the prior matching preset. Encounter-level TTK can still change with tactical behavior.
+
+Native 0–3 has no independent tactical sub-grade. Those shooting levels can retain matching native behavior or add enhanced tactics 4–10, using the existing enhanced loadout layer while keeping native shooting control. Switching between native/enhanced layers reloads the current map. Friendly shooting and tactics each use the documented friendly mapping separately; follow, gun cover and warning priority remain in force.
 
 In 1.0.3, old level-4 shooting becomes new level 7, new 4–6 soften shooting further, and level 10 retains its shooting parameters. Levels 4–10 share perception and teamwork, grading execution rather than hidden knowledge. The table specifies designed reaction waits, additional landing-error bounds and post-blast delays, not guaranteed TTK. Level 4 rewards quick peeks but converges during sustained visual contact; 10 targets strong human-like execution without forced hit registration. Human skill equivalence remains a tuning goal.
 

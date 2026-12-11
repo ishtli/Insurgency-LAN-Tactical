@@ -12,18 +12,18 @@ void AiTeamInit(){
 void AiTeamReset(int bot){aiSupportUntil[bot]=0.0;aiSupportSubject[bot]=0;aiSupportStarted[bot]=0.0;aiSupportAfter[bot]=0.0;}
 bool AiTeamWide(){return AiIntelEnabled()&&aiTeamExposure.BoolValue&&aiCommunication.BoolValue;}
 int AiShareReport(int observer,int subject,const float position[3]){
-    if(!AiIntelEnabled()||AiLevel(observer)<4||!aiCommunication.BoolValue||GetGameTime()-aiSpotSentAt[observer]<0.15)return 0;
+    if(!AiIntelEnabled()||AiTacticalLevel(observer)<4||!aiCommunication.BoolValue||GetGameTime()-aiSpotSentAt[observer]<0.15)return 0;
     if(AiBuddy(observer)){int enemy=GetClientOfUserId(subject);if(AiEnemy(enemy))AiBuddyRemember(enemy,position,aiIntelSeconds.FloatValue,2);AiBuddyDeliver();}
-    aiSpotSentAt[observer]=GetGameTime();float source[3];GetClientEyePosition(observer,source);float radius=AiIntelRadius(AiTacticsTier(AiLevel(observer)),aiIntelMetres.FloatValue);bool wide=AiTeamWide();int reports;
-    for(int bot=1;bot<=MaxClients;bot++)if(bot!=observer&&!AiBuddy(bot)&&AiCombatBot(bot)&&GetClientTeam(bot)==GetClientTeam(observer)&&IsPlayerAlive(bot)&&AiLevel(bot)>=4){
+    aiSpotSentAt[observer]=GetGameTime();float source[3];GetClientEyePosition(observer,source);float radius=AiIntelRadius(AiTacticsTier(AiTacticalLevel(observer)),aiIntelMetres.FloatValue);bool wide=AiTeamWide();int reports;
+    for(int bot=1;bot<=MaxClients;bot++)if(bot!=observer&&!AiBuddy(bot)&&AiCombatBot(bot)&&GetClientTeam(bot)==GetClientTeam(observer)&&IsPlayerAlive(bot)&&AiTacticalLevel(bot)>=4){
         float eyes[3];GetClientEyePosition(bot,eyes);if(wide||GetVectorDistance(eyes,source)<=radius){AiIntelGive(bot,position,subject);reports++;if(wide)aiTeamReports++;}
     }return reports;
 }
 bool AiExactHearing(float distance){return AiIntelEnabled()&&aiCloseExact.BoolValue&&distance<=aiCloseExactMetres.FloatValue*52.5;}
-bool AiTeamAssigned(int bot){return AiIntelEnabled()&&AiLevel(bot)>=4&&aiTeamNades.BoolValue&&aiCommunication.BoolValue&&GetGameTime()<aiSupportUntil[bot];}
+bool AiTeamAssigned(int bot){return AiIntelEnabled()&&AiTacticalLevel(bot)>=4&&aiTeamNades.BoolValue&&aiCommunication.BoolValue&&GetGameTime()<aiSupportUntil[bot];}
 bool AiTeamProtected(int bot,const float threat[3]){float feet[3];GetClientAbsOrigin(bot,feet);bool duck;return AiCoverBlocked(bot,feet,threat,duck);}
 void AiTeamFire(int observer){
-    if(!AiIntelEnabled()||AiLevel(observer)<4||!aiTeamNades.BoolValue||!aiCommunication.BoolValue||!AiCombatBot(observer)||!IsPlayerAlive(observer)||AiBomber(observer)||!AiIntelGun(observer)||GetGameTime()>=aiIntelUntil[observer])return;
+    if(!AiIntelEnabled()||AiTacticalLevel(observer)<4||!aiTeamNades.BoolValue||!aiCommunication.BoolValue||!AiCombatBot(observer)||!IsPlayerAlive(observer)||AiBomber(observer)||!AiIntelGun(observer)||GetGameTime()>=aiIntelUntil[observer])return;
     // Only this actual weapon_fire event may resolve the reported subject.
     // A real visible target and a roughly aligned firing view are required.
     int target=GetClientOfUserId(aiIntelSubject[observer]);if(!AiOpponent(observer,target)||!IsPlayerAlive(target))return;

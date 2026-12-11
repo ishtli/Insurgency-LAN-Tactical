@@ -1,9 +1,9 @@
-﻿param([string]$Version='1.0.5')
+﻿param([string]$Version='1.0.6',[string]$BuildDirectory)
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'common.ps1')
 if($Version -notmatch '^\d+\.\d+(?:\.\d+)?$'){throw 'Use a numeric release version'}
-$built=Join-Path $repo 'artifacts\build'
+$built=if($BuildDirectory){[IO.Path]::GetFullPath($BuildDirectory)}else{Join-Path $repo 'artifacts\build'}
 $dist=Join-Path $repo 'dist'
 $package=Join-Path $dist ('Insurgency-LAN-Tactical-'+$Version)
 if(Test-Path -LiteralPath $package){throw 'Package directory already exists; use a fresh output/version'}

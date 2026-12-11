@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -14,7 +14,7 @@ public sealed class LanForm : Form {
     private SessionProfile profile;
     private readonly string dataDir;
     private TextBox rootBox, profileName, instructions;
-    private ComboBox mapBox, playerBox, difficultyBox, savedBox, enemyCount,shareAddress;
+    private ComboBox mapBox, playerBox, difficultyBox, tacticsBox, savedBox, enemyCount,shareAddress;
     private NumericUpDown friendlyCount, maxRounds;
     private CheckBox friendlyFire, virtualLan, recordLog;
     private ListView moduleList;
@@ -35,28 +35,36 @@ public sealed class LanForm : Form {
     private DateTime launchTime;
     private Process server;
     private readonly Timer timer=new Timer();
+    private UiTextBinder textBinder;
+    private ComboBox languageBox;
+    private Label languageHint;
+    private bool changingLanguage;
     private static readonly Color Ink=Color.FromArgb(27,45,49),Muted=Color.FromArgb(84,105,108),Accent=Color.FromArgb(0,103,94);
     public LanForm(GameInstall gameInstall,LocalContent scanned,string storage=null,SessionProfile initialProfile=null) {
         install=gameInstall;content=scanned;dataDir=storage??Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"presets");ProfileStore.MigrateReadableNames(dataDir);
         profile=initialProfile==null?SessionProfile.CreateMain(true):initialProfile.Clone();
         string mainPreset=Path.Combine(dataDir,ProfileStore.FileName(SessionProfile.MainName));if(File.Exists(mainPreset))profile=ProfileStore.Load(mainPreset);
-        Text="Insurgency LAN Tactical 1.0.5 · 叛乱局域网战术版 · AI 0–10";ClientSize=new Size(1000,810);
+        Text="Insurgency LAN Tactical 1.0.6 · 叛乱局域网战术版 · AI 0–10";ClientSize=new Size(1000,810);
         FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
         Font=new Font("Microsoft YaHei UI",9.5F);ForeColor=Ink;BackColor=Color.FromArgb(244,247,246);
         AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
         L(this,"选好模组，保存你的战术预设。",22,14,950,38).Font=new Font(Font.FontFamily,20,FontStyle.Bold);
-        L(this,"Insurgency 2014  /  单人优先 · 1–4 人局域网  /  35AB 公开版 + 辅助模块",24,57,950,26).ForeColor=Muted;
+        L(this,"Insurgency 2014  /  单人优先 · 1–4 人局域网  /  35AB 公开版 + 辅助模块",24,57,690,26).ForeColor=Muted;
+        languageHint=L(this,UiText.English?"语言：":"Language:",724,59,84,26);languageHint.Name="uiLanguageHint";languageHint.ForeColor=Muted;
+        languageBox=C(this,814,57,164,"uiLanguage");languageBox.Items.AddRange(new[]{"简体中文","English"});languageBox.SelectedIndex=UiText.English?1:0;
         tabs=new TabControl {Left=16,Top=96,Width=968,Height=650};Controls.Add(tabs);
         var host=new TabPage("开局与预设"){BackColor=BackColor};var mods=new TabPage("玩法设置 / 依赖状态"){BackColor=BackColor};var join=new TabPage("地图与房间分享"){BackColor=BackColor};var replay=new TabPage("日志 / 复盘"){BackColor=BackColor};
         tabs.TabPages.AddRange(new[]{host,mods,join,replay});BuildHost(host);BuildMods(mods);BuildJoin(join);BuildReplay(replay);
         status=L(this,"",24,759,770,44);status.ForeColor=Muted;
         restoreButton=B(this,"清理临时配置",814,758,164,34,()=>{EnsureIdle();LanSession.Cleanup(rootBox.Text);status.Text="本启动器的临时配置已清理。";});
         BindProfile();RefreshSaved();
+        binding=true;try{textBinder=new UiTextBinder(this);}finally{binding=false;}
+        languageBox.SelectedIndexChanged+=(s,e)=>{if(changingLanguage)return;try{SwitchLanguage(languageBox.SelectedIndex==1?"en":"zh-CN",true);}catch(Exception ex){MessageBox.Show(UiText.T(ex.Message),"UI language",MessageBoxButtons.OK,MessageBoxIcon.Information);}};
         timer.Interval=1500;timer.Tick+=TickSession;timer.Start();FormClosing+=OnClosing;
     }
     private static Label L(Control p,string t,int x,int y,int w,int h){var c=new Label{Text=t,Left=x,Top=y,Width=w,Height=h};p.Controls.Add(c);return c;}
-    private static Button B(Control p,string t,int x,int y,int w,int h,Action a){var c=new Button{Text=t,Left=x,Top=y,Width=w,Height=h,UseVisualStyleBackColor=true};c.Click+=(s,e)=>{try{a();}catch(Exception ex){MessageBox.Show(ex.Message,"本地战术启动器",MessageBoxButtons.OK,MessageBoxIcon.Information);}};p.Controls.Add(c);return c;}
-    private static ComboBox C(Control p,int x,int y,int w,string name){var c=new ComboBox{Left=x,Top=y,Width=w,DropDownStyle=ComboBoxStyle.DropDownList,Name=name};p.Controls.Add(c);return c;}
+    private static Button B(Control p,string t,int x,int y,int w,int h,Action a){var c=new Button{Text=t,Left=x,Top=y,Width=w,Height=h,UseVisualStyleBackColor=true};c.Click+=(s,e)=>{try{a();}catch(Exception ex){MessageBox.Show(UiText.T(ex.Message),UiText.T("本地战术启动器"),MessageBoxButtons.OK,MessageBoxIcon.Information);}};p.Controls.Add(c);return c;}
+    private static ComboBox C(Control p,int x,int y,int w,string name){var c=new LocalizedComboBox{Left=x,Top=y,Width=w,DropDownStyle=ComboBoxStyle.DropDownList,Name=name};p.Controls.Add(c);return c;}
     private static NumericUpDown N(Control p,int x,int y,int w,int min,int max,string name){var c=new NumericUpDown{Left=x,Top=y,Width=w,Minimum=min,Maximum=max,Name=name};p.Controls.Add(c);return c;}
     private sealed class ReplayItem{public string Path;public override string ToString(){return System.IO.Path.GetFileName(Path);}}
     private void BuildReplay(Control p){
@@ -66,13 +74,24 @@ public sealed class LanForm : Form {
         replaySummary=new TextBox{Left=356,Top=87,Width=560,Height=518,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Both,WordWrap=false,BackColor=Color.White,Name="replaySummary"};p.Controls.Add(replaySummary);
         B(p,"刷新列表",18,490,98,32,RefreshReplayFiles);B(p,"生成复盘摘要",126,490,212,32,AnalyzeSelectedReplay);
         B(p,"导出同局复盘包…",18,532,320,32,ExportReplay).Name="exportReplay";
-        B(p,"读取其他日志…",18,574,150,32,()=>{using(var d=new OpenFileDialog{Filter="结构化复盘 (*.jsonl)|*.jsonl",Title="读取离线复盘日志"})if(d.ShowDialog()==DialogResult.OK)ShowReplay(d.FileName);});
+        B(p,"读取其他日志…",18,574,150,32,()=>{using(var d=new OpenFileDialog{Filter=UiText.T("结构化复盘 (*.jsonl)|*.jsonl"),Title=UiText.T("读取离线复盘日志")})if(d.ShowDialog()==DialogResult.OK)ShowReplay(d.FileName);});
         B(p,"日志文件夹",178,574,160,32,()=>{Directory.CreateDirectory(ReplayAnalysis.LogDirectory);Process.Start(new ProcessStartInfo(ReplayAnalysis.LogDirectory){UseShellExecute=true});});
-        replayList.SelectedIndexChanged+=(s,e)=>{var selected=replayList.SelectedItem as ReplayItem;if(selected==null)return;string report=selected.Path+".review.txt";if(File.Exists(report)&&new FileInfo(report).Length<8388608)replaySummary.Text=File.ReadAllText(report,Encoding.UTF8);else replaySummary.Text="选中："+selected+"\r\n\r\n点击“生成复盘摘要”。受击完整记录，AI 出枪轮流采样；仍在写入的文件可读取当前已完成部分。";};RefreshReplayFiles();
+        replayList.SelectedIndexChanged+=(s,e)=>RefreshReplayPreview();RefreshReplayFiles();
     }
-    private void RefreshReplayFiles(){string selected=(replayList.SelectedItem as ReplayItem??new ReplayItem()).Path;replayList.Items.Clear();foreach(string path in ReplayAnalysis.Files().Take(500))replayList.Items.Add(new ReplayItem{Path=path});int index=-1;for(int i=0;i<replayList.Items.Count;i++)if(((ReplayItem)replayList.Items[i]).Path==selected)index=i;if(index<0&&replayList.Items.Count>0)index=0;replayList.SelectedIndex=index;if(index<0)replaySummary.Text="暂时没有结构化日志。\r\n\r\n启用“日志 / 离线复盘”模块后正常开局，每张地图会自动保存独立文件；关闭房间后自动生成 .review.txt 与 .review.json。\r\n\r\n这里也能读取其他电脑带回的日志。";}
+    private void RefreshReplayFiles(){string selected=(replayList.SelectedItem as ReplayItem??new ReplayItem()).Path;replayList.Items.Clear();foreach(string path in ReplayAnalysis.Files().Take(500))replayList.Items.Add(new ReplayItem{Path=path});int index=-1;for(int i=0;i<replayList.Items.Count;i++)if(((ReplayItem)replayList.Items[i]).Path==selected)index=i;if(index<0&&replayList.Items.Count>0)index=0;replayList.SelectedIndex=index;if(index<0)RefreshReplayPreview();}
+    private void RefreshReplayPreview(){
+        var selected=replayList.SelectedItem as ReplayItem;
+        if(selected==null){replaySummary.Text=UiText.T("暂时没有结构化日志。\r\n\r\n启用“日志 / 离线复盘”模块后正常开局，每张地图会自动保存独立文件；关闭房间后自动生成 .review.txt 与 .review.json。\r\n\r\n这里也能读取其他电脑带回的日志。");return;}
+        // Reformat from the raw log in the selected language. Viewing/switching
+        // language never overwrites an existing exported report or its data.
+        if(File.Exists(selected.Path+".review.txt")){
+            try{replaySummary.Text=ReplayAnalysis.Text(ReplayAnalysis.Read(selected.Path));return;}
+            catch(IOException){}catch(InvalidDataException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}
+        }
+        replaySummary.Text=UiText.T("选中：")+selected+"\r\n\r\n"+UiText.T("点击“生成复盘摘要”。受击完整记录，AI 出枪轮流采样；仍在写入的文件可读取当前已完成部分。");
+    }
     private void AnalyzeSelectedReplay(){var selected=replayList.SelectedItem as ReplayItem;if(selected==null)throw new IOException("请先选择一份日志。");ShowReplay(selected.Path);}
-    private void ExportReplay(){var selected=replayList.SelectedItem as ReplayItem;if(selected==null)throw new IOException("请先选择一份日志。");using(var dialog=new SaveFileDialog{Filter="复盘包 (*.zip)|*.zip",FileName=Path.GetFileNameWithoutExtension(selected.Path)+"-replay.zip"})if(dialog.ShowDialog()==DialogResult.OK){UseWaitCursor=true;try{int parts=ReplayExport.Bundle(selected.Path,dialog.FileName);status.Text="已导出 "+parts+" 段原始日志与摘要，可直接把 ZIP 交给我分析。";}finally{UseWaitCursor=false;}}}
+    private void ExportReplay(){var selected=replayList.SelectedItem as ReplayItem;if(selected==null)throw new IOException("请先选择一份日志。");using(var dialog=new SaveFileDialog{Filter=UiText.T("复盘包 (*.zip)|*.zip"),FileName=Path.GetFileNameWithoutExtension(selected.Path)+"-replay.zip"})if(dialog.ShowDialog()==DialogResult.OK){UseWaitCursor=true;try{int parts=ReplayExport.Bundle(selected.Path,dialog.FileName);status.Text="已导出 "+parts+" 段原始日志与摘要，可直接把 ZIP 交给我分析。";}finally{UseWaitCursor=false;}}}
     private void ShowReplay(string path){UseWaitCursor=true;try{var report=ReplayAnalysis.Analyze(path);replaySummary.Text=ReplayAnalysis.Text(report);status.Text="已生成离线复盘："+Path.GetFileName(report.TextPath);}finally{UseWaitCursor=false;}}
     private void BuildHost(Control page){
         var frame=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=Padding.Empty,Padding=Padding.Empty};frame.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));frame.RowStyles.Add(new RowStyle(SizeType.Percent,100));frame.RowStyles.Add(new RowStyle(SizeType.Absolute,136));page.Controls.Add(frame);
@@ -82,13 +101,14 @@ public sealed class LanForm : Form {
         L(p,"预设名称",18,85,95,25);profileName=new TextBox{Left=118,Top=82,Width=400,MaxLength=60,Name="profileName"};p.Controls.Add(profileName);
         presetStatus=L(p,"预设会保存开局设置、所有模组开关和对应选项。",535,85,381,43);presetStatus.ForeColor=Muted;
         L(p,"游戏目录",18,134,110,24);rootBox=new TextBox{Left=118,Top=130,Width=628,ReadOnly=true,Text=install.Root??""};p.Controls.Add(rootBox);
-        B(p,"选择目录…",758,128,158,32,()=>{EnsureIdle();using(var d=new FolderBrowserDialog{SelectedPath=rootBox.Text,Description="选择 insurgency2 游戏目录"})if(d.ShowDialog()==DialogResult.OK){if(!GameInstall.IsGameRoot(d.SelectedPath))throw new IOException("不是 Insurgency 2014 游戏目录。");rootBox.Text=d.SelectedPath;RefreshContent();}});
+        B(p,"选择目录…",758,128,158,32,()=>{EnsureIdle();using(var d=new FolderBrowserDialog{SelectedPath=rootBox.Text,Description=UiText.T("选择 insurgency2 游戏目录")})if(d.ShowDialog()==DialogResult.OK){if(!GameInstall.IsGameRoot(d.SelectedPath))throw new IOException("不是 Insurgency 2014 游戏目录。");rootBox.Text=d.SelectedPath;RefreshContent();}});
         L(p,"Checkpoint 地图",18,178,700,24);mapBox=C(p,18,205,728,"map");B(p,"刷新下载",758,203,158,32,RefreshContent);
-        L(p,"人数快速配置",18,250,260,24);playerBox=C(p,18,277,280,"playerPreset");playerBox.Items.Add("自定义（保持当前人数）");playerBox.Items.AddRange(PlayPreset.All);
-        L(p,"敌方 bot",316,250,115,24);enemyCount=C(p,316,277,115,"enemyCount");foreach(int n in SessionProfile.EnemyChoices)enemyCount.Items.Add(n);
-        L(p,"AI 难度（0–10）",449,250,160,24);difficultyBox=C(p,449,277,160,"aiDifficulty");difficultyBox.DropDownWidth=245;difficultyBox.Items.AddRange(AiEnhancements.Names);
-        L(p,"友方 AI（0–2）",628,250,115,24);friendlyCount=N(p,628,277,115,0,SessionProfile.MaxFriendlyBots,"friendlyBots");
-        L(p,"整图最多轮数",762,250,154,24);maxRounds=N(p,762,277,154,1,100,"attemptRounds");
+        L(p,"人数快速配置",18,250,218,24);playerBox=C(p,18,277,218,"playerPreset");playerBox.DropDownWidth=320;playerBox.Items.Add("自定义（保持当前人数）");playerBox.Items.AddRange(PlayPreset.All);
+        L(p,"敌方 bot",254,250,82,24);enemyCount=C(p,254,277,82,"enemyCount");foreach(int n in SessionProfile.EnemyChoices)enemyCount.Items.Add(n);
+        L(p,"总体难度 / 枪法",354,250,190,24);difficultyBox=C(p,354,277,190,"aiDifficulty");difficultyBox.DropDownWidth=245;difficultyBox.Items.AddRange(AiEnhancements.Names);
+        L(p,"战术难度",562,250,96,24);tacticsBox=C(p,562,277,96,"aiTactics");
+        L(p,"友方 AI（0–2）",676,250,100,24);friendlyCount=N(p,676,277,100,0,SessionProfile.MaxFriendlyBots,"friendlyBots");
+        L(p,"整图最多轮数",794,250,122,24);maxRounds=N(p,794,277,122,1,100,"attemptRounds");
         BuildStageSection(p);
         friendlyFire=new CheckBox{Text="友军伤害",Left=18,Top=4,Width=160,Height=28};footer.Controls.Add(friendlyFire);
         virtualLan=new CheckBox{Text="虚拟局域网兼容（Tailscale 等）",Left=190,Top=4,Width=292,Height=28,Name="virtualLan"};footer.Controls.Add(virtualLan);virtualLan.CheckedChanged+=(s,e)=>{UpdateStatus();RefreshSharing();};
@@ -99,13 +119,16 @@ public sealed class LanForm : Form {
         startButton=B(footer,"开始本地游戏 / 开局域网房",18,80,400,44,()=>LaunchGame(true));startButton.BackColor=Accent;startButton.ForeColor=Color.White;startButton.UseVisualStyleBackColor=false;
         clientButton=B(footer,"仅加载资源 / 进入主菜单",434,80,285,44,()=>LaunchGame(false));
         B(footer,"导出本次配置",735,80,181,44,ExportConfig);
-        instructions=new TextBox{Left=18,Top=stageSection.Bottom+12,Width=898,Height=68,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,BackColor=Color.White};p.Controls.Add(instructions);LayoutStageSection();
+        instructions=new TextBox{Left=18,Top=stageSection.Bottom+12,Width=898,Height=68,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,BackColor=Color.White,Name="roomInstructions"};p.Controls.Add(instructions);LayoutStageSection();
         playerBox.SelectedIndexChanged+=(s,e)=>{if(binding)return;var q=playerBox.SelectedItem as PlayPreset;if(q==null)return;settingQuick=true;try{enemyCount.SelectedItem=q.Enemies;friendlyCount.Value=q.FriendlyBots;}finally{settingQuick=false;}};
         enemyCount.SelectedIndexChanged+=(s,e)=>{if(!binding&&!settingQuick)playerBox.SelectedIndex=0;UpdateStatus();};friendlyCount.ValueChanged+=(s,e)=>{if(!binding&&!settingQuick)playerBox.SelectedIndex=0;};
         mapBox.SelectedIndexChanged+=(s,e)=>UpdateStatus();
         foreach(var c in new Control[]{friendlyCount,maxRounds})((NumericUpDown)c).ValueChanged+=(s,e)=>UpdateStatus();
-        difficultyBox.SelectedIndexChanged+=(s,e)=>UpdateStatus();friendlyFire.CheckedChanged+=(s,e)=>UpdateStatus();
+        difficultyBox.SelectedIndexChanged+=(s,e)=>{if(binding)return;profile.Difficulty=difficultyBox.SelectedIndex;profile.TacticalDifficulty=null;BindTacticalChoices();UpdateStatus();};
+        difficultyBox.SelectionChangeCommitted+=(s,e)=>{if(binding)return;profile.Difficulty=difficultyBox.SelectedIndex;profile.TacticalDifficulty=null;BindTacticalChoices();UpdateStatus();};
+        tacticsBox.SelectedIndexChanged+=(s,e)=>{if(!binding)UpdateStatus();};friendlyFire.CheckedChanged+=(s,e)=>UpdateStatus();
     }
+    private void BindTacticalChoices(){bool previous=binding;binding=true;try{int selected=profile.EffectiveTacticalDifficulty;tacticsBox.Items.Clear();foreach(int level in AiEnhancements.TacticalChoices(profile.Difficulty))tacticsBox.Items.Add(level);tacticsBox.SelectedItem=selected;}finally{binding=previous;}}
     private void BuildStageSection(Control parent){
         stageSection=new GroupBox{Text="复活点与重试设置",Name="stageSettings",Left=18,Top=312,Width=898,Height=100,Padding=new Padding(12,0,12,8),Anchor=AnchorStyles.Left|AnchorStyles.Top|AnchorStyles.Right};parent.Controls.Add(stageSection);
         stageTable=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=2,Margin=Padding.Empty,Padding=Padding.Empty};stageTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));stageTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));stageSection.Controls.Add(stageTable);
@@ -126,7 +149,7 @@ public sealed class LanForm : Form {
         var caption=new Label{Text=label,AutoSize=true,MaximumSize=new Size(260,0),Anchor=AnchorStyles.Left,Margin=new Padding(0,4,6,4),Name="stageLabel_"+setting.Key};field.Controls.Add(caption,0,0);Control editor;
         if(setting.Kind=="toggle"){var toggle=new CheckBox{Text="开启",AutoSize=true,Anchor=AnchorStyles.Right,Margin=new Padding(4)};toggle.CheckedChanged+=(s,e)=>{if(!binding){profile.Module("stage").Options[setting.Key]=toggle.Checked?"1":"0";UpdateStatus();}};editor=toggle;}
         else if(setting.Kind=="number"){var number=new NumericUpDown{Width=104,Minimum=setting.Min,Maximum=setting.Max,Anchor=AnchorStyles.Top|AnchorStyles.Right,Margin=new Padding(4)};number.ValueChanged+=(s,e)=>{if(!binding){profile.Module("stage").Options[setting.Key]=((int)number.Value).ToString();UpdateStatus();}};editor=number;}
-        else{var choice=new ComboBox{Width=104,DropDownStyle=ComboBoxStyle.DropDownList,Anchor=AnchorStyles.Top|AnchorStyles.Right,Margin=new Padding(4)};choice.Items.AddRange(setting.Captions);choice.SelectedIndexChanged+=(s,e)=>{if(!binding&&choice.SelectedIndex>=0){profile.Module("stage").Options[setting.Key]=setting.Values[choice.SelectedIndex];UpdateStatus();}};editor=choice;}
+        else{var choice=new LocalizedComboBox{Width=104,DropDownStyle=ComboBoxStyle.DropDownList,Anchor=AnchorStyles.Top|AnchorStyles.Right,Margin=new Padding(4)};choice.Items.AddRange(setting.Captions);choice.SelectedIndexChanged+=(s,e)=>{if(!binding&&choice.SelectedIndex>=0){profile.Module("stage").Options[setting.Key]=setting.Values[choice.SelectedIndex];UpdateStatus();}};editor=choice;}
         editor.Name="stage_"+setting.Key;stageEditors[setting.Key]=editor;field.Controls.Add(editor,1,0);var description=StageNote(note,400);field.Controls.Add(description,0,1);field.SetColumnSpan(description,2);return field;
     }
     private void LayoutStageSection(){if(stageSection==null||stageTable==null)return;int height=stageTable.Bottom+12;if(stageSection.Height!=height)stageSection.Height=height;if(instructions!=null)instructions.Top=stageSection.Bottom+12;}
@@ -152,12 +175,12 @@ public sealed class LanForm : Form {
             var table=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=2,Margin=Padding.Empty};table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,60));table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,40));box.Controls.Add(table);int row=0;
             if(!PlayerOptions.Mandatory(id)){var toggle=new CheckBox{Text="启用"+group[1],Name="enable_"+id,AutoSize=true,Margin=new Padding(0,4,0,8)};playerToggles[id]=toggle;table.Controls.Add(toggle,0,row++);table.SetColumnSpan(toggle,2);toggle.CheckedChanged+=(s,e)=>{if(binding)return;profile.Module(id).Enabled=toggle.Checked;RefreshModuleRows();BindStageOptions();ShowModule();UpdateStatus();};}
             if(id=="stage"){var jump=B(table,"开局次数与额度分配 → 首页",0,0,285,32,FocusStageSettings);jump.Name="openStageSettings";table.SetCellPosition(jump,new TableLayoutPanelCellPosition(0,row++));table.SetColumnSpan(jump,2);}
-            foreach(var setting in spec.Settings.Where(o=>PlayerOptions.Editable(id,o.Key)&&!(id=="stage"&&HomeStageKeys.Contains(o.Key)))){var s=setting;var label=new Label{Text=id=="br1loadout"?"敌方补给点数（4–10 档）":s.Label,AutoSize=true,MaximumSize=new Size(295,0),Anchor=AnchorStyles.Left,Margin=new Padding(0,8,8,4)};table.Controls.Add(label,0,row);Control editor;
+            foreach(var setting in spec.Settings.Where(o=>PlayerOptions.Editable(id,o.Key)&&!(id=="stage"&&HomeStageKeys.Contains(o.Key)))){var s=setting;var label=new Label{Text=id=="br1loadout"?"敌方补给点数（增强战术）":s.Label,AutoSize=true,MaximumSize=new Size(295,0),Anchor=AnchorStyles.Left,Margin=new Padding(0,8,8,4)};table.Controls.Add(label,0,row);Control editor;
                 if(s.Kind=="toggle"){var c=new CheckBox{Text="开启",AutoSize=true,Anchor=AnchorStyles.Right,Margin=new Padding(4,8,4,4)};c.CheckedChanged+=(o,e)=>{if(!binding){profile.Module(id).Options[s.Key]=c.Checked?"1":"0";UpdateStatus();}};editor=c;}
                 else if(s.Kind=="number"){var c=new NumericUpDown{Width=150,Minimum=s.Min,Maximum=s.Max,Anchor=AnchorStyles.Right,Margin=new Padding(4,8,4,4)};c.ValueChanged+=(o,e)=>{if(!binding){profile.Module(id).Options[s.Key]=((int)c.Value).ToString();UpdateStatus();}};editor=c;}
-                else{var c=new ComboBox{Width=180,DropDownStyle=ComboBoxStyle.DropDownList,Anchor=AnchorStyles.Right,Margin=new Padding(4,8,4,4)};c.Items.AddRange(s.Captions);c.SelectedIndexChanged+=(o,e)=>{if(!binding&&c.SelectedIndex>=0){profile.Module(id).Options[s.Key]=s.Values[c.SelectedIndex];UpdateStatus();}};editor=c;}
+                else{var c=new LocalizedComboBox{Width=180,DropDownStyle=ComboBoxStyle.DropDownList,Anchor=AnchorStyles.Right,Margin=new Padding(4,8,4,4)};c.Items.AddRange(s.Captions);c.SelectedIndexChanged+=(o,e)=>{if(!binding&&c.SelectedIndex>=0){profile.Module(id).Options[s.Key]=s.Values[c.SelectedIndex];UpdateStatus();}};editor=c;}
                 editor.Name=id+"_"+s.Key;playerEditors[editor.Name]=editor;table.Controls.Add(editor,1,row++);
-                string note=id=="br1loadout"?"统一控制加强档敌军装备预算，默认 32 点。0–3 档沿用原版 18 点；玩家与友军固定 25 点。":s.Description;
+                string note=id=="br1loadout"?"战术 4–10 档使用此装备预算，默认 32 点。原版战术沿用 18 点；玩家与友军固定 25 点。":s.Description;
                 var help=StageNote(note,495);table.Controls.Add(help,0,row++);table.SetColumnSpan(help,2);
             }
             if(id=="replay"){var note=StageNote(PlayerOptions.Overview(id),495);table.Controls.Add(note,0,row++);table.SetColumnSpan(note,2);}
@@ -179,13 +202,13 @@ public sealed class LanForm : Form {
     }
     private void RefreshSharing(){if(shareAddress==null)return;shareAddress.Items.Clear();foreach(var entry in LanSession.ShareEndpoints(virtualLan!=null&&virtualLan.Checked))shareAddress.Items.Add(entry);if(shareAddress.Items.Count>0)shareAddress.SelectedIndex=0;}
     private void CopyRoom(bool link){ReadControls();var entry=shareAddress.SelectedItem as ShareEndpoint;if(entry==null)throw new IOException("未检测到可分享的网卡地址，请连接局域网或 Tailscale 后刷新网卡。");int port=profile.NeedsServer?ManagedServer.GamePort:27015;string text=link?LanSession.JoinUrl(entry.Address,port):entry.Address+":"+port;Clipboard.SetText(text);status.Text="已复制"+(link?"加入链接":"房间地址")+"："+text;}
-    private void ReadControls(){if(binding)return;profile.Name=profileName.Text.Trim();var map=mapBox.SelectedItem as MapSpec;if(map!=null)profile.Map=map.Token;if(enemyCount.SelectedItem!=null)profile.Enemies=(int)enemyCount.SelectedItem;profile.FriendlyBots=(int)friendlyCount.Value;profile.Difficulty=difficultyBox.SelectedIndex;profile.MaxRounds=(int)maxRounds.Value;profile.FriendlyFire=friendlyFire.Checked;profile.VirtualLan=virtualLan.Checked;}
+    private void ReadControls(){if(binding)return;profile.Name=profileName.Text.Trim();var map=mapBox.SelectedItem as MapSpec;if(map!=null)profile.Map=map.Token;if(enemyCount.SelectedItem!=null)profile.Enemies=(int)enemyCount.SelectedItem;profile.FriendlyBots=(int)friendlyCount.Value;profile.Difficulty=difficultyBox.SelectedIndex;if(tacticsBox.SelectedItem!=null){int tactical=(int)tacticsBox.SelectedItem;profile.TacticalDifficulty=tactical==profile.Difficulty?(int?)null:tactical;}profile.MaxRounds=(int)maxRounds.Value;profile.FriendlyFire=friendlyFire.Checked;profile.VirtualLan=virtualLan.Checked;}
     private void BindProfile(){
         PlayerOptions.Normalize(profile);
         binding=true;try{profileName.Text=profile.Name;mapBox.Items.Clear();foreach(var m in MapSpec.Create(content))mapBox.Items.Add(m);int selected=0;for(int i=0;i<mapBox.Items.Count;i++)if(((MapSpec)mapBox.Items[i]).Token==profile.Map)selected=i;
             if(!mapBox.Items.Cast<MapSpec>().Any(m=>m.Token==profile.Map)){mapBox.Items.Add(new MapSpec{Name=profile.Map+" · 预设地图",Token=profile.Map});selected=mapBox.Items.Count-1;}mapBox.SelectedIndex=selected;
             enemyCount.Items.Clear();foreach(int n in SessionProfile.EnemyChoices)enemyCount.Items.Add(n);if(!enemyCount.Items.Contains(profile.Enemies))enemyCount.Items.Add(profile.Enemies);enemyCount.SelectedItem=profile.Enemies;friendlyCount.Value=profile.FriendlyBots;difficultyBox.SelectedIndex=profile.Difficulty;maxRounds.Value=profile.MaxRounds;friendlyFire.Checked=profile.FriendlyFire;virtualLan.Checked=profile.VirtualLan;
-            playerBox.SelectedIndex=0;BindStageOptions();RefreshModuleRows();if(moduleList.SelectedItems.Count==0)moduleList.Items[0].Selected=true;
+            playerBox.SelectedIndex=0;BindTacticalChoices();BindStageOptions();RefreshModuleRows();if(moduleList.SelectedItems.Count==0)moduleList.Items[0].Selected=true;
         }finally{binding=false;}ShowModule();UpdateStatus();
     }
     private string ModuleReadiness(ModuleSpec spec){
@@ -196,12 +219,12 @@ public sealed class LanForm : Form {
         if(!spec.ServerPlugin)return "游戏自带";
         return ManagedServer.Installed(spec.Id)?"已安装":"待安装";
     }
-    private void RefreshModuleRows(){bool previous=binding;binding=true;try{foreach(ListViewItem row in moduleList.Items){string id=(string)row.Tag;row.SubItems[1].Text=ModuleReadiness(ModuleSpec.Find(id));row.ForeColor=row.SubItems[1].Text.Contains("等待")||row.SubItems[1].Text.Contains("需")?Color.Firebrick:Ink;}recordLog.Checked=profile.Enabled("replay");recordLog.Enabled=!sessionActive;}finally{binding=previous;}}
+    private void RefreshModuleRows(){bool previous=binding;binding=true;try{foreach(ListViewItem row in moduleList.Items){string id=(string)row.Tag;var spec=ModuleSpec.Find(id);string readiness=ModuleReadiness(spec);row.Text=UiText.T(spec.Name);row.SubItems[1].Text=UiText.T(readiness);row.ForeColor=readiness.Contains("等待")||readiness.Contains("需")?Color.Firebrick:Ink;}recordLog.Checked=profile.Enabled("replay");recordLog.Enabled=!sessionActive;}finally{binding=previous;}}
     private void ShowModule(){bool previous=binding;binding=true;try{
         foreach(var pair in playerToggles){pair.Value.Checked=profile.Enabled(pair.Key);pair.Value.Enabled=!sessionActive;}
         foreach(var spec in ModuleSpec.All)foreach(var setting in spec.Settings){Control editor;if(!playerEditors.TryGetValue(spec.Id+"_"+setting.Key,out editor))continue;string value=profile.Value(spec.Id,setting.Key);if(editor is CheckBox)((CheckBox)editor).Checked=value=="1";else if(editor is NumericUpDown)((NumericUpDown)editor).Value=Int32.Parse(value);else ((ComboBox)editor).SelectedIndex=Array.IndexOf(setting.Values,value);editor.Enabled=profile.Enabled(spec.Id)&&!sessionActive;}
     }finally{binding=previous;}}
-    private void UpdateStatus(){if(binding||status==null)return;ReadControls();int enabled=ModuleSpec.All.Count(s=>profile.Enabled(s.Id));selectionSummary.Text=(enabled==0?"本次使用原版规则。":"本次启用 "+enabled+" 个模块，；玩法在“玩法设置”调整。")+"\r\n"+(profile.Enabled("stage")?"开局每人 "+profile.Value("stage","lives")+" 次；新目标"+(profile.Toggle("stage","carryFixed")?"固定 "+profile.Value("stage","carryLives")+" 次":"沿用本图历史最大额度")+"；失败重试 +"+profile.Value("stage","retryBonus")+" 次；"+(profile.Value("stage","retryLimit")=="0"?"重试不限次数。":"每点最多重试 "+profile.Value("stage","retryLimit")+" 次。" ):"个人复活 / 阶段重试未启用。")+" 命中提示关闭。";
+    private void UpdateStatus(){if(binding||status==null)return;ReadControls();int enabled=ModuleSpec.All.Count(s=>profile.Enabled(s.Id));selectionSummary.Text=(enabled==0?"本次使用原版规则。":"本次启用 "+enabled+" 个模块；玩法在“玩法设置”调整。")+"\r\n"+(profile.Enabled("stage")?"开局每人 "+profile.Value("stage","lives")+" 次；新目标"+(profile.Toggle("stage","carryFixed")?"固定 "+profile.Value("stage","carryLives")+" 次":"沿用本图历史最大额度")+"；失败重试 +"+profile.Value("stage","retryBonus")+" 次；"+(profile.Value("stage","retryLimit")=="0"?"重试不限次数。":"每点最多重试 "+profile.Value("stage","retryLimit")+" 次。" ):"个人复活 / 阶段重试未启用。")+" 命中提示关闭。";
         var issues=new List<string>();if(!GameInstall.IsGameRoot(rootBox.Text))issues.Add("选择有效游戏目录");if(!profile.Theater().Ready(content))issues.Add("订阅并下载 35AB 公开包");if(!content.Maps.Contains(profile.Map))issues.Add("下载所选地图");if(profile.NeedsServer&&!LanSession.MapReady(ManagedServer.Root,profile.Map,content))issues.Add("准备所选地图的完整地图包及导航");if(profile.NeedsServer&&!ManagedServer.ProfileReady(profile))issues.Add(ManagedServer.ReadinessMessage(profile));
         string bundleIssue=ManagedServer.BundleIssue(profile,AppDomain.CurrentDomain.BaseDirectory);if(bundleIssue!=null)issues.Add(bundleIssue);
         string[] missingSources=AiWorkshopSources.Missing(profile,content);if(missingSources.Length>0)issues.Add("等待工坊来源下载："+String.Join("、",missingSources));
@@ -217,10 +240,10 @@ public sealed class LanForm : Form {
     }
     private void LoadPreset(){EnsureIdle();var item=savedBox.SelectedItem as PresetItem;if(item==null)return;profile=ProfileStore.Load(item.File);BindProfile();presetStatus.Text="已加载："+profile.Name;}
     private void SavePreset(){ReadControls();profile.Validate();string path=Path.Combine(dataDir,ProfileStore.FileName(profile.Name));ProfileStore.Save(path,profile);RefreshSaved();for(int i=0;i<savedBox.Items.Count;i++)if(((PresetItem)savedBox.Items[i]).File==path)savedBox.SelectedIndex=i;presetStatus.Text="已保存全部设置："+profile.Name;}
-    private void DeletePreset(){EnsureIdle();var item=savedBox.SelectedItem as PresetItem;if(item==null)return;if(MessageBox.Show("删除已保存预设“"+item.Name+"”？当前界面的设置仍可继续编辑。","删除预设",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;File.Delete(item.File);RefreshSaved();presetStatus.Text="已删除预设："+item.Name;}
-    private void ImportPreset(){EnsureIdle();using(var d=new OpenFileDialog{Filter="战术预设 (*.json)|*.json",Title="导入启动器预设"})if(d.ShowDialog()==DialogResult.OK){var q=ProfileStore.Load(d.FileName);ProfileStore.Save(Path.Combine(dataDir,ProfileStore.FileName(q.Name)),q);profile=q;RefreshSaved();BindProfile();presetStatus.Text="已导入："+profile.Name;}}
-    private void ExportPreset(){ReadControls();profile.Validate();using(var d=new SaveFileDialog{Filter="战术预设 (*.json)|*.json",FileName=ProfileStore.FileName(profile.Name)})if(d.ShowDialog()==DialogResult.OK)ProfileStore.Save(d.FileName,profile);}
-    private void ExportConfig(){ReadControls();profile.Validate();using(var d=new SaveFileDialog{Filter="服务端配置 (*.cfg)|*.cfg",FileName="tactical-session.cfg"})if(d.ShowDialog()==DialogResult.OK)File.WriteAllText(d.FileName,ProfileStore.Rules(profile),new UTF8Encoding(false));}
+    private void DeletePreset(){EnsureIdle();var item=savedBox.SelectedItem as PresetItem;if(item==null)return;if(MessageBox.Show(UiText.T("删除已保存预设“"+item.Name+"”？当前界面的设置仍可继续编辑。"),UiText.T("删除预设"),MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;File.Delete(item.File);RefreshSaved();presetStatus.Text="已删除预设："+item.Name;}
+    private void ImportPreset(){EnsureIdle();using(var d=new OpenFileDialog{Filter=UiText.T("战术预设 (*.json)|*.json"),Title=UiText.T("导入启动器预设")})if(d.ShowDialog()==DialogResult.OK){var q=ProfileStore.Load(d.FileName);ProfileStore.Save(Path.Combine(dataDir,ProfileStore.FileName(q.Name)),q);profile=q;RefreshSaved();BindProfile();presetStatus.Text="已导入："+profile.Name;}}
+    private void ExportPreset(){ReadControls();profile.Validate();using(var d=new SaveFileDialog{Filter=UiText.T("战术预设 (*.json)|*.json"),FileName=ProfileStore.FileName(profile.Name)})if(d.ShowDialog()==DialogResult.OK)ProfileStore.Save(d.FileName,profile);}
+    private void ExportConfig(){ReadControls();profile.Validate();using(var d=new SaveFileDialog{Filter=UiText.T("服务端配置 (*.cfg)|*.cfg"),FileName="tactical-session.cfg"})if(d.ShowDialog()==DialogResult.OK)File.WriteAllText(d.FileName,ProfileStore.Rules(profile),new UTF8Encoding(false));}
     private void EnsureIdle(){if(sessionActive||LanSession.GameRunning())throw new InvalidOperationException("请先退出本次游戏，再更换配置。");}
     private void LaunchGame(bool host){
         EnsureIdle();ReadControls();profile.Validate();if(!GameInstall.IsGameRoot(rootBox.Text))throw new IOException("请选择正确游戏目录。");if(!File.Exists(install.SteamExe))throw new IOException("未找到 Steam。");if(!profile.Theater().Ready(content))throw new IOException("35AB 公开工坊包尚未下载完成，请到订阅列表打开条目并等待 Steam 下载。");if(host&&!content.Maps.Contains(profile.Map))throw new IOException("所选地图尚未下载完成。");
@@ -249,6 +272,7 @@ public sealed class LanForm : Form {
     private void OnClosing(object sender,FormClosingEventArgs e){if(sessionActive){e.Cancel=true;hiddenAfterClose=true;Hide();}}
     private static void OpenUrl(string url){Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}
     public SessionProfile Snapshot(){ReadControls();return profile.Clone();}
+    public void SwitchLanguage(string language,bool persist=false){bool previous=binding;changingLanguage=true;binding=true;try{UiText.Select(language,persist);languageBox.SelectedIndex=UiText.English?1:0;languageHint.Text=UiText.English?"语言：":"Language:";textBinder.Refresh();RefreshModuleRows();RefreshReplayPreview();LayoutStageSection();}finally{binding=previous;changingLanguage=false;}UpdateStatus();}
     public void Apply(SessionProfile p){p.Validate();profile=p.Clone();BindProfile();}
     public void SelectModule(string id){tabs.SelectedIndex=1;var handle=moduleList.Handle;var group=Controls.Find("options_"+id,true).FirstOrDefault();if(group!=null)optionPanel.ScrollControlIntoView(group);}
     public void SelectStageSettings(){FocusStageSettings();}
@@ -259,6 +283,12 @@ public sealed class LanForm : Form {
 
 public static class Launcher {
     [STAThread]public static int Main(string[] args){try{
+        string requestedLanguage=null;
+        for(int index=0;index<args.Length;index++)if(args[index]=="--language"){
+            if(index+1>=args.Length || (args[index+1]!="en" && args[index+1]!="zh-CN"))throw new ArgumentException("Use --language en or --language zh-CN");
+            requestedLanguage=args[index+1];args=args.Take(index).Concat(args.Skip(index+2)).ToArray();break;
+        }
+        if(args.Length==2&&args[0]=="--self-test")UiText.Select("zh-CN",false);else UiText.Initialize(requestedLanguage);
         if(args.Length==2&&args[0]=="--analyze-log"){ReplayAnalysis.Analyze(args[1]);return 0;}
         if(args.Length==2&&(args[0]=="--seed-presets"||args[0]=="--seed-public-presets")){
             string path=Path.Combine(args[1],ProfileStore.FileName(SessionProfile.MainName));if(args[0]=="--seed-public-presets"||!File.Exists(path)){var main=SessionProfile.CreateMain(true);PlayerOptions.Normalize(main);ProfileStore.Save(path,main);}return 0;
@@ -270,7 +300,7 @@ public static class Launcher {
             if(args.Length==2&&args[0]=="--preview-all"){Directory.CreateDirectory(args[1]);for(int i=0;i<4;i++)form.Render(Path.Combine(args[1],"preview-"+i+".png"),i);foreach(var mod in ModuleSpec.All){form.SelectModule(mod.Id);form.Render(Path.Combine(args[1],"module-"+mod.Id+".png"),1);}return 0;}
             Application.Run(form);
         }return 0;
-    }catch(Exception ex){if(args.Length==2&&args[0]=="--self-test"){Directory.CreateDirectory(args[1]);File.WriteAllText(Path.Combine(args[1],"FAILED.txt"),ex.ToString());return 1;}MessageBox.Show(ex.Message,"Insurgency 本地战术启动器");return 1;}}
+    }catch(Exception ex){if(args.Length==2&&args[0]=="--self-test"){Directory.CreateDirectory(args[1]);File.WriteAllText(Path.Combine(args[1],"FAILED.txt"),ex.ToString());return 1;}MessageBox.Show(UiText.T(ex.Message),UiText.T("Insurgency 本地战术启动器"));return 1;}}
 }
 
 

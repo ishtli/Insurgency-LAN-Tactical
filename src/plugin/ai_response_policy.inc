@@ -8,6 +8,9 @@ float AiBaseTier(int level){if(level<=7)return 0.0;if(level>=10)return 1.0;retur
 float AiEliteTier(int level){if(level<=4)return 0.0;if(level>=10)return 1.0;return float(level-4)/6.0;}
 float AiGunSoftness(int level){if(level>=7)return 0.0;if(level<=4)return 1.0;return float(7-level)/3.0;}
 int AiBuddyTier(int enemy){if(enemy<4)return enemy;if(enemy<=6)return 4;return enemy-2;}
+// Original 0-3 has one native difficulty knob. Independent tactical execution
+// starts at 4; negative/default values follow the overall shooting tier.
+int AiResolveTactics(int overall,int tactical){if(tactical<4||tactical<overall)return overall;return tactical>10?10:tactical;}
 float AiTacticsTier(int level){return level>=4?1.0:0.0;}
 float AiResponseScan(float tier){return 0.25-0.20*tier;}
 float AiResponseFuzzy(float tier){return 0.60-0.48*tier;}

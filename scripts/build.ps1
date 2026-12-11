@@ -1,8 +1,8 @@
-﻿param([string]$SourceModScripting,[switch]$SelfTest)
+﻿param([string]$SourceModScripting,[switch]$SelfTest,[string]$OutputDirectory)
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'common.ps1')
-$output=Join-Path $repo 'artifacts\build'
+$output=if($OutputDirectory){[IO.Path]::GetFullPath($OutputDirectory)}else{Join-Path $repo 'artifacts\build'}
 $cache=Join-Path $repo 'artifacts\upstream'
 [IO.Directory]::CreateDirectory((Join-Path $output 'server-plugins\gamedata'))|Out-Null
 if(-not $SourceModScripting){
@@ -20,7 +20,7 @@ if(-not (Test-Path -LiteralPath $csc)){throw '.NET Framework 4.x C# compiler was
 $launcher=Join-Path $output 'InsurgencyLAN.exe'
 $sources=@(Get-ChildItem -LiteralPath (Join-Path $repo 'src\launcher') -Filter '*.cs' -File|Sort-Object Name|ForEach-Object FullName)
 $manifest=Join-Path $repo 'src\launcher\launcher.manifest'
-& $csc /nologo /target:winexe /platform:anycpu /main:Launcher ('/win32manifest:'+$manifest) ('/out:'+$launcher) /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll @sources
+& $csc /nologo /target:winexe /platform:anycpu /main:Launcher ('/win32manifest:'+$manifest) ('/resource:'+(Join-Path $repo 'src\launcher\LauncherEnglish.json')+',LauncherEnglish.json') ('/out:'+$launcher) /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll @sources
 if($LASTEXITCODE -ne 0){throw 'C# compilation failed'}
 $pluginRoot=Join-Path $repo 'src\plugin'
 $relativeIncludes=Get-CompilerRelativePath $pluginRoot $includes
@@ -50,6 +50,7 @@ if($SelfTest){
     if($LASTEXITCODE -ne 0){throw 'AI balance test build failed'}
     & $balance $pluginRoot (Join-Path $testRun 'ai-balance.txt')
     if($LASTEXITCODE -ne 0){throw 'AI balance checks failed'}
+    & (Join-Path $repo 'tests\SetupScriptChecks.ps1') -OutputDirectory $testRun -BuildDirectory $output
     Write-Output "Self-test results: $testRun"
 }
 Write-Output "Build complete: $output"

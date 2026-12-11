@@ -52,7 +52,7 @@ bool AiRecoveryCommand(int bot,int &buttons,float velocity[3],float angles[3]){
 }
 void AiMovementPost(int bot,const float velocity[3],const float angles[3]){
     if(AiBuddy(bot)){aiMoveSince[bot]=0.0;return;}
-    if(!AiCombatBot(bot)||!IsPlayerAlive(bot)||!aiOn.BoolValue||AiLevel(bot)<4||AiBomber(bot)){if(bot>0&&bot<=MaxClients)aiMoveSince[bot]=0.0;return;}
+    if(!AiCombatBot(bot)||!IsPlayerAlive(bot)||!aiOn.BoolValue||AiTacticalLevel(bot)<4||AiBomber(bot)){if(bot>0&&bot<=MaxClients)aiMoveSince[bot]=0.0;return;}
     float now=GetGameTime(),speed=SquareRoot(velocity[0]*velocity[0]+velocity[1]*velocity[1]);
     if(speed<60.0||(GetEntityFlags(bot)&FL_ONGROUND)==0||GetEntityMoveType(bot)!=MOVETYPE_WALK||aiThrowState[bot]!=0||aiCoverState[bot]==2||now<aiMoveRecoverUntil[bot]){aiMoveSince[bot]=0.0;return;}
     float feet[3];GetClientAbsOrigin(bot,feet);

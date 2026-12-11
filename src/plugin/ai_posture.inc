@@ -53,7 +53,7 @@ bool AiPostureCommand(int bot,int &buttons){
         Handle ceiling=TR_TraceHullFilterEx(pos,pos,mins,maxs,MASK_PLAYERSOLID,AiSoundTrace);aiLowCeiling[bot]=TR_StartSolid(ceiling)||TR_AllSolid(ceiling);delete ceiling;
         aiProneAllowed[bot]=AiPostureFarFight(bot,now-aiPostureStillAt[bot]>=0.60,current);
     }
-    bool enhanced=aiOn.BoolValue&&AiLevel(bot)>=4&&!AiBomber(bot),friendly=GetClientTeam(bot)==2;
+    bool enhanced=aiOn.BoolValue&&AiTacticalLevel(bot)>=4&&!AiBomber(bot),friendly=GetClientTeam(bot)==2;
     bool cover=aiCoverDuck[bot]&&(aiCoverState[bot]==2||(aiCoverState[bot]==1&&AiCoverRange(feet,aiCoverHome[bot])<48.0));
     if(AiBuddy(bot)&&buddyRegrouping[bot])cover=false;
     if(cover)aiDuckUntil[bot]=now+0.30;
