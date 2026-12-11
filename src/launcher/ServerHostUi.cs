@@ -32,14 +32,14 @@ public sealed partial class LanForm {
         serverStopButton=B(page,"停止服务器",530,512,184,40,StopOwnedServer);serverStopButton.Name="stopServer";
         serverRefreshButton=B(page,"刷新状态",730,512,186,40,()=>serverSession.Refresh());serverRefreshButton.Name="refreshServer";
         B(page,"服务端日志文件夹",18,568,240,34,()=>OpenServerFolder("insurgency\\logs"));
-        B(page,"地址 / 加入链接",274,568,240,34,()=>{tabs.SelectedTab=sharingPage;RefreshSharing();});
+        B(page,"局域网服务器设置",274,568,240,34,()=>{tabs.SelectedTab=sharingPage;RefreshSharing();});
         B(page,"服务端目录",530,568,184,34,()=>OpenServerFolder(""));
         B(page,"修改开局预设",730,568,186,34,()=>tabs.SelectedIndex=0);
     }
-    private static void OpenServerFolder(string relative){string path=Path.Combine(ManagedServer.Root,relative);if(!Directory.Exists(path))throw new IOException("服务端目录尚未准备好，请先运行 SetupServer.cmd。");Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}
+    private static void OpenServerFolder(string relative){string path=Path.Combine(ManagedServer.Root,relative);if(!Directory.Exists(path))throw new IOException("服务端目录尚未准备好，请打开“安装 / 修复”。");Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}
     private void InitializeTray(){
         var menu=new ContextMenuStrip();trayOpen=new ToolStripMenuItem();trayStop=new ToolStripMenuItem();trayExit=new ToolStripMenuItem();
-        trayOpen.Click+=(s,e)=>ShowFromTray();trayStop.Click+=(s,e)=>StopOwnedServer();trayExit.Click+=(s,e)=>{hiddenAfterClose=true;StopOwnedServer();if(!sessionActive&&reportTask==null)Close();else Hide();};
+        trayOpen.Click+=(s,e)=>ShowFromTray();trayStop.Click+=(s,e)=>StopOwnedServer();trayExit.Click+=(s,e)=>{hiddenAfterClose=true;CancelInstallation();StopOwnedServer();if(!sessionActive&&reportTask==null&&!InstallationBusy)Close();else Hide();};
         menu.Items.AddRange(new ToolStripItem[]{trayOpen,trayStop,new ToolStripSeparator(),trayExit});
         tray=new NotifyIcon{Icon=SystemIcons.Application,Text="Insurgency LAN Tactical",ContextMenuStrip=menu};tray.DoubleClick+=(s,e)=>ShowFromTray();
     }
@@ -59,7 +59,7 @@ public sealed partial class LanForm {
     }
     private void CleanupClient(){if(!clientPrepared||LanSession.GameRunning())return;LanSession.Cleanup(activeRoot);clientPrepared=false;activeRoot=null;}
     private void StartServerOnly(){
-        if(sessionActive)throw new InvalidOperationException("请先停止当前房间并结束本次客户端会话。");
+        if(sessionActive||InstallationBusy)throw new InvalidOperationException("请先停止当前房间并结束本次客户端会话。");
         ValidateSession(true,false);serverOnlyMode=true;serverSession.Start(profile,content);sessionActive=true;SetSessionUi(false);RefreshServerPage();
         status.Text="正在独立开服，游戏客户端不会启动。";
     }
@@ -87,9 +87,9 @@ public sealed partial class LanForm {
         serverLastQuery.Text=UiText.T("最近状态查询：")+(sample==null?"—":sample.At.ToLocalTime().ToString("HH:mm:ss"))+UiText.T("（约每 5 秒刷新；查询失败不会自动关服）");
         serverDetails.Text=UiText.T(serverSession.Message)+(serverSession.QueryError==null?"":"\r\n"+UiText.T("查询错误：")+UiText.T(serverSession.QueryError));
         if(clientPrepared)serverDetails.Text+="\r\n"+UiText.T(serverOnlyMode?"本机客户端由启动器准备；退出客户端后服务器继续运行。":"一键开局模式：退出本机游戏后自动停止房间。");
-        serverStartButton.Enabled=!sessionActive;serverStopButton.Enabled=serverSession.CanStop;
+        serverStartButton.Enabled=!sessionActive&&!InstallationBusy;serverStopButton.Enabled=serverSession.CanStop;
         serverJoinButton.Enabled=serverOnlyMode&&live&&!clientPrepared&&!LanSession.GameRunning();serverRefreshButton.Enabled=live;
-        if(tray!=null){tray.Visible=sessionActive||hiddenAfterClose;trayOpen.Text=UiText.T("打开启动器");trayStop.Text=UiText.T("停止服务器");trayStop.Enabled=serverSession.CanStop;trayExit.Text=UiText.T("停止房间并退出");}
+        if(tray!=null){tray.Visible=sessionActive||hiddenAfterClose||InstallationBusy;trayOpen.Text=UiText.T("打开启动器");trayStop.Text=UiText.T("停止服务器");trayStop.Enabled=serverSession.CanStop;trayExit.Text=UiText.T("停止房间并退出");}
     }
     private void TickOwnedSessions(){
         serverSession.Tick(DateTime.UtcNow);
@@ -108,6 +108,6 @@ public sealed partial class LanForm {
         if(reportTask!=null&&reportTask.IsCompleted){var done=reportTask;reportTask=null;if(done.IsFaulted)status.Text="复盘生成失败："+done.Exception.GetBaseException().Message;else RefreshReplayFiles();}
         bool active=serverSession.Active||clientPrepared;if(sessionActive!=active){sessionActive=active;SetSessionUi(!active);}
         RefreshServerPage();
-        if(hiddenAfterClose&&!sessionActive&&reportTask==null){timer.Stop();Application.Exit();}
+        if(hiddenAfterClose&&!sessionActive&&reportTask==null&&!InstallationBusy){timer.Stop();Application.Exit();}
     }
 }

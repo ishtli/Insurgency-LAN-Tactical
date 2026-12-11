@@ -8,7 +8,7 @@
 #include <sdkhooks>
 #define STAGES 16
 #define MAX_FRIENDLY_BOTS 2
-#define TACTICAL_VERSION "1.0.7"
+#define TACTICAL_VERSION "1.0.8"
 public Plugin myinfo={name="Local Tactical Assist",author="Local LAN project",description="Individual lives, attack restart, persistent status and separate shooting/tactical difficulty",version=TACTICAL_VERSION};
 ConVar hudOn,healthOn,armorOn,enemiesOn,hudPosition,hudRefresh,feedbackOn,killText,killSound,stageOn,lives,bonus,retryLimit,respawnDelay,retryDelay,summaryOn,disableVictory,disableCA;
 ConVar voteOn,voteAuto,voteSeconds,voteCooldown,friendlyTarget;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -38,9 +38,9 @@ public sealed class ModuleSpec {
     public override string ToString(){return Name;}
     public static readonly ModuleSpec[] All={
         new ModuleSpec {Id="armory35",Name="35AB · 现代武器",Version="工坊公开版 · 859127166",WorkshopId="859127166",Source="https://steamcommunity.com/sharedfiles/filedetails/?id=859127166",DefaultEnabled=true,
-            Description="AgentDelta 的 The Armory: Expanded - 35 Angry Bots Version。公开资源包中含 CCSG 使用的 12 人现代医护／自爆兵剧本。本版固定启用并检测原作者依赖。",
-            Evidence="剧本名称与 CCSG 公开查询一致；服务器私人插件配置未公开，不能视为完整克隆。",
-            Settings=new[]{SettingSpec.Choice("slots","剧本人数容量","12",new[]{"8","12"},new[]{"8 人剧本","12 人剧本 · CCSG 同款容量"},"这是装备职业槽位容量；人类人数和敌人数在开局页独立设置。"),SettingSpec.Number("supply","玩家装备点数",25,0,100,"CCSG 实际加入时显示 25 点；玩家与友军 Bot 按这个数值配给。"),SettingSpec.Number("botSupply","敌人装备点数",18,0,100,"原版 0–3 档的敌人补给；友军出生后单独按玩家点数调整。")}},
+            Description="AgentDelta 的 The Armory: Expanded - 35 Angry Bots Version，提供现代装备与合作玩法资源。",
+            Evidence="通过 Steam 创意工坊订阅，启动器读取已下载资源。",
+            Settings=new[]{SettingSpec.Choice("slots","剧本人数容量","12",new[]{"8","12"},new[]{"8 人剧本","12 人剧本"},"这是装备职业槽位容量；人类人数和敌人数在开局页独立设置。"),SettingSpec.Number("supply","玩家装备点数",25,0,100,"玩家与友军 Bot 共用此装备点数预算。"),SettingSpec.Number("botSupply","敌人装备点数",18,0,100,"原版 0–3 档的敌人补给；友军出生后单独按玩家点数调整。")}},
         new ModuleSpec {Id="aiperception",Name="AI · 4–10 档感知增强",Version="读取工坊配置 · 0–3 保留原版",WorkshopId="3754471128",Source="https://steamcommunity.com/sharedfiles/filedetails/?id=3754471128",DefaultEnabled=true,ServerPlugin=true,
             Description="开局页与投票统一选择 0–10。0–3 使用原版 AB AI；4–10 以原版最高难度 3 为基础逐步增强，10 最强。敌人数独立；4–10 共用完整感知与战术能力，4–9 逐档放宽枪法、投掷精度和前压节奏；10 为 impossible。",
             Evidence="已读取原始配置并核对本机 cvar；保持原生视线、遮挡、伤害和血量，不打开 sv_cheats。通用感知参数也影响 AI 队友；友军还接收玩家实际视线与近距听声的短时位置快照。",
@@ -58,8 +58,8 @@ public sealed class ModuleSpec {
             Evidence="使用本体 ins_cache_health 配置。具体地图可能另设初始耐久，需要实际验证。",
             Settings=new[]{SettingSpec.Number("health","弹药库目标生命值",30,1,1000,"在地图载入前设置，方便用少量爆炸物完成拆点。")}},
         new ModuleSpec {Id="bomber",Name="自爆兵 · SuicideBomber",Version="rrrfffrrr · 1.0.4",Source="https://github.com/vulpes33/Insurgency-server-plugins",ServerPlugin=true,DefaultEnabled=true,
-            Description="现有 SourceMod 自爆兵插件候选；识别 35AB 剧本的 bomber 敌人。独立开关，不添加玩家复杂职业系统。",
-            Evidence="CCSG 医护与自爆兵由用户实测确认；插件名称和参数未由服主公开。",
+            Description="识别 35AB 剧本的 bomber 敌人，在接近玩家时触发自爆。",
+            Evidence="使用随发布包提供的 SuicideBomber 插件。",
             Settings=new[]{SettingSpec.Number("range","引爆探测距离（游戏单位）",180,50,800,"靠近玩家时引爆；过大会显著增加难度。"),SettingSpec.Number("resist","承伤抗性倍数",1,1,30,"1 为正常承伤；更高数值更耐打。"),SettingSpec.Number("delayMs","引爆延迟（毫秒）",500,10,3000,"进入探测距离后的引爆延迟。")}},
         new ModuleSpec {Id="hud",Name="常驻血量 / 护甲 / 敌人数",Version="本地辅助模块",Source="",ServerPlugin=true,DefaultEnabled=true,
             Description="持续显示每名玩家自己的 HP、装备护甲和当前存活敌人数。反击期间还会提示后续可能有增援。",

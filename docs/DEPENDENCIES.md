@@ -4,6 +4,8 @@
 
 项目代码按根目录 GPL-3.0-or-later 发布；外部内容不因被本项目读取而改变许可。
 
+运行时通过启动器“安装 / 修复”页面获取，使用编译进启动器的官方 URL 与 SHA-256 清单。根目录 `dependencies.json` 提供相同的可审查清单；不要求玩家运行独立安装脚本。
+
 | 组件 | 来源与版本 | 本仓库处理 |
 | --- | --- | --- |
 | SourceMod SDK / runtime | [官方 1.11 下载](https://sm.alliedmods.net/smdrop/1.11/)，固定 `1.11.0-git6970` | 构建 / 安装时从官方获取，归档 SHA-256 在 `dependencies.json`，不随发布 ZIP 重分发运行时 |
@@ -25,6 +27,8 @@
 Project code is GPL-3.0-or-later. External components retain their own licenses. Version 1.0.4 uses the DHooks extension included in the pinned SourceMod distribution for ground-loot protection; no additional Workshop subscription is required. Native-interface runtime validation is Windows-only.
 
 SourceMod `1.11.0-git6970`, Metamod `1.12.0-git1231` and a Valve SteamCMD snapshot are downloaded from the official URLs above; pinned SHA-256 hashes live in `dependencies.json`. They are not bundled as full runtimes.
+
+The launcher Install / Repair page uses an embedded copy of this URL/hash manifest. Players do not need a separate setup script.
 
 The vendored SuicideBomber 1.0.4 source retains upstream author **rrrfffrrr**, copyright **2020 Chan-yeong Kang**, and the MIT notice. Only provenance comments are added. Gamedata retains the upstream SourceMod licensing notice and linking-exception information.
 

@@ -1,5 +1,15 @@
 # 更新记录 / Changelog
 
+## 1.0.8 / v1.0.8
+
+- 安装／修复集成进启动器，右上方按钮与独立标签页提供环境检查、安装、修复、进度与取消；不再分发独立安装脚本。
+- 安装与开服共用目录，保留配置和替换备份；修复 C 盘服务端无法加载 D 盘工坊 VPK，使用可复用、可随 Steam 更新的跨盘缓存。
+- 移除固定工坊地图清单，地图订阅与下载由游戏和 Steam 管理；“房间分享”改为“局域网服务器设置”。
+- 清理界面中的开发历史提示；保持 AI、玩法预设与显示设置。**友军 AI 尚未完成。**
+- [更新说明](docs/RELEASE_NOTES_1.0.8.md) · [验证记录](docs/VALIDATION_1.0.8.md)
+
+English: integrate server inspection/install/repair/progress/cancel into the launcher, unify server location and support cross-drive Workshop caching. Delegate map subscriptions to Steam/the game and replace sharing with LAN server settings. Remove historical UI notes. Gameplay and display settings remain unchanged; friendly AI is unfinished.
+
 ## 1.0.7 / v1.0.7
 
 - 同版本重发：移除医疗包、医护职业、除颤器及 Lua Health Kit 必需依赖，保留自爆兵。旧预设自动迁移；安装器不再因缺少医疗插件提示未准备好，已安装服务端可继续使用。

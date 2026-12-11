@@ -2,7 +2,7 @@
 
 [中文说明](#中文说明) · [English](#english) · [下载 / Releases](https://github.com/ishtli/Insurgency-LAN-Tactical/releases)
 
-1.0.7：[本版变化](docs/RELEASE_NOTES_1.0.7.md) · [AI 难度设计](docs/AI_BALANCE.md) · [实际验证与限制](docs/VALIDATION_1.0.7.md)
+1.0.8：[本版变化](docs/RELEASE_NOTES_1.0.8.md) · [AI 难度设计](docs/AI_BALANCE.md) · [实际验证与限制](docs/VALIDATION_1.0.8.md)
 
 ## 中文说明
 
@@ -23,7 +23,7 @@
 
 Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅助插件。以公开版 **35 Angry Bots** 为基础，提供 AI 难度、个人复活、阶段失败重试、状态显示和离线复盘。
 
-**1.0.7：新增“仅开服 / 服务器状态”；开局预设与玩法配置独立保存。** 第二页提供只读 `Default`、自定义配置、我方装备点数、敌方闪光弹／手雷使用比例与伤害百分比。保留独立枪法／战术难度、两名友军上限、跟随、掩护与姿态规则，以及中英文切换和离线复盘。
+**1.0.8：在启动器内检查、安装或修复服务端，支持服务端与工坊资源跨盘存放。** 右上角“安装 / 修复”按钮位于语言选择上方，点击进入同名页面。地图订阅交给游戏和 Steam 管理；“局域网服务器设置”集中显示 LAN / Tailscale 连接信息。保留独立开服、两页预设、枪法／战术难度、中英文切换和离线复盘。
 
 发布默认配置：Contact、20 名敌军、2 名友军、总体／枪法 4、战术 7、整图 10 轮；开局 5 次额外复活，新目标沿用本图最高额度，每次失败重试加 1。友军伤害、虚拟局域网兼容与游玩日志默认开启。
 
@@ -58,16 +58,16 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 
 友军逐 Bot 射击档位随敌方变化：敌 4/5/6 → 友 4，敌 7/8/9/10 → 友 5/6/7/8。友军行为仍以跟随、掩护和保守反清为先；原生 AI cvar 仍是全局设置，映射针对本插件的逐 Bot 控制。友军购买计划先按 25 点预算裁剪，再由原生系统购买，出生后校准个人补给计数；敌方加强配装默认 32 点，设置页只保留这一处敌方点数入口。隔离测试实际读到友军 2 闪光 + 2 破片、总点数 25；敌军数量随原生职业和携行具变化，不承诺所有职业携弹一致。真人仍可手动改装。隔离测试的范围及未完成的真人听感、复杂交战验证见本版验证记录。投掷提醒使用本体 Security 语音，无需额外音效订阅。
 
-“玩法设置 / 依赖状态”左侧显示来源与安装状态，点击打开原作者页面；右侧按功能连续滚动。四项工坊与自爆兵固定启用，AI 内部调参不向玩家开放。加载旧预设时会统一必需依赖和隐藏参数，保留公开的玩法设置。1.0.7 重发版已移除医疗包及其外部插件依赖。
+“玩法设置 / 依赖状态”左侧显示来源与安装状态，点击打开原作者页面；右侧按功能连续滚动。四项工坊与自爆兵固定启用，AI 内部调参不向玩家开放。加载旧预设时会统一必需依赖和隐藏参数，保留公开的玩法设置。
 
 ### 下载与第一次安装
 
 1. 从 [Releases](https://github.com/ishtli/Insurgency-LAN-Tactical/releases) 下载 **Windows 发布 ZIP**，完整解压。不要只取出 EXE，也不要把 GitHub 的 `Source code.zip` 当成成品。
 2. 安装正版游戏与 Steam，订阅下表的工坊内容，等待下载完成。
-3. 新机器双击 `SetupServer.cmd`，确认后安装本地专用服务器及官方 Metamod / SourceMod。首次会从 Valve 下载数 GB 的服务端文件，需要网络和可用磁盘空间。安装器校验下载档案的 SHA-256，不启动游戏，不安装医疗包，不更改防病毒或防火墙设置。
-4. 运行 `InsurgencyLAN.exe`，点“刷新下载”，确认依赖齐备，加载 `TacticalRehearsal-Main`，选择 Checkpoint 地图，再点“开始本地游戏 / 开局域网房”。日常开局不需要游戏控制台。
+3. 运行 `InsurgencyLAN.exe`，点击右上角 **安装 / 修复**，先“检查环境”，需要时点击“一键安装 / 修复”。首次会从 Valve 下载数 GB 的服务端文件，再安装官方 Metamod / SourceMod 和配套插件。进度、结果与取消按钮都在页面内，无需运行安装脚本。
+4. 回到首页，点“刷新下载”，确认依赖齐备，加载 `TacticalRehearsal-Main`，选择 Checkpoint 地图，再点“开始本地游戏 / 开局域网房”。日常开局不需要游戏控制台。
 
-已有服务端可按 [安装说明](docs/INSTALL.md) 指向现有目录，不必重复下载。第一次装服不等于已完成一次游戏验证：SDK、Steam 或游戏更新可能需要调整运行时与 gamedata。
+已有服务端可在安装页选择原目录，修复复用下载、保留配置并备份替换文件。服务端和游戏可以在不同磁盘：首次跨盘开局建立资源缓存，之后复用，Steam 更新后按文件刷新。详见 [安装说明](docs/INSTALL.md)。环境检查验证文件，不替代实际开局验证。
 
 右上角选择 **简体中文 / English**，无需重启启动器；语言选择单独保存，不改变预设或游戏显示设置。英文覆盖启动器页面、选项、提示和新生成的复盘摘要；游戏内 HUD／聊天文本不在本次完整英文化范围内。
 
@@ -81,7 +81,7 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 
 地图、SteamCMD、Metamod 和 SourceMod 运行时也不随本项目发布包重分发。
 
-**1.0.7 重发版：医疗包已移除。** 不再要求安装 Lua Health Kit，安装器也不再因它缺失报告未准备好。原版与增强档位均使用无医护的装备列表，移除医疗包和除颤器选项，同时保留自爆兵。升级会迁移旧预设，并在本启动器房间卸载旧 `healthkit` 插件；不会删除用户原有插件文件或修改工坊文件。已经下载好的服务端可直接继续使用。详见 [依赖说明](docs/DEPENDENCIES.md)。
+本版使用无医护装备列表并保留自爆兵，无需额外医疗插件。旧预设自动迁移；不删除用户插件文件或修改工坊原文件。详见 [依赖说明](docs/DEPENDENCIES.md)。
 
 ### 复活设置与局域网
 
@@ -93,7 +93,9 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 
 “沿用最大额度”指本图曾分配的最高额外复活额度，包含失败重试增加的额度，**不是剩余未用次数**。默认个人复活等待 7 秒；AI 队友的生死和额度不参与真人失败判断。
 
-普通 LAN 使用游戏服务器浏览器；Tailscale 等虚拟局域网使用房间分享页的地址 / 加入链接。Tailscale 不会自动转发原生 LAN 广播。本项目没有独立工坊 ID，生成适配定义的跨客户端传递尚未完成双端回归，不保证朋友仅订阅就能完整自动配置。不要向公网开放 RCON 端口。
+“局域网服务器设置”提供网卡选择、刷新与地址 / 加入链接复制。普通 LAN 使用游戏服务器浏览器；Tailscale 使用好友可访问的地址或链接，不会自动转发 LAN 广播。朋友无需启动器，但跨客户端适配内容的传递尚未完成双端回归，不保证仅订阅就能完整自动配置。不要向公网开放 RCON 端口。
+
+地图在游戏或 Steam 工坊中订阅、下载；首页“刷新下载”读取已下载的合作地图，不再提供固定推荐清单。旧预设指定但未下载的地图保留名称，并在开局检查中提示补齐资源。
 
 ### 离线复盘
 
@@ -109,7 +111,7 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 .\scripts\build.ps1 -SelfTest
 # 使用已有 SDK：
 .\scripts\build.ps1 -SourceModScripting 'C:\SDK\sourcemod\scripting' -SelfTest
-.\scripts\package.ps1 -Version 1.0.7
+.\scripts\package.ps1 -Version 1.0.8
 ```
 
 输出在 `dist/`：完整 Windows ZIP 与 `SHA256SUMS.txt`。只上传这些公开成品；不要上传自己的 `presets/`、`server-path.txt`、实战日志、服务端目录、RCON 配置或游戏资源。源码授权文件与对应 SourcePawn 源码随包提供。
@@ -141,11 +143,11 @@ The ZIP does not redistribute game or Workshop assets. This project has no separ
 
 ### Project and features
 
-**Insurgency LAN Tactical 1.0.7** is a Windows launcher and SourceMod gameplay helper for **Insurgency (2014), Steam App 222880**. It builds on the public 35 Angry Bots Workshop package. This is not a Sandstorm mod or an exact reproduction of a private server.
+**Insurgency LAN Tactical 1.0.8** is a Windows launcher and SourceMod gameplay helper for **Insurgency (2014), Steam App 222880**. It builds on the public 35 Angry Bots Workshop package. This is not a Sandstorm mod or an exact reproduction of a private server.
 
 The project prioritizes locally tested single-player co-op. A 1–4 player LAN workflow is intended, but multi-client resource distribution and every map's restart/spawn behavior are not fully validated.
 
-New in 1.0.7: **Server only / Status**, separate opening and gameplay presets, and a read-only gameplay `Default`. Its defaults are friendly supply 25, enhanced enemy supply 32, **flash : frag 3 : 4, bullet damage 100%, frag damage 50%**. Create a copy to edit; damage inputs accept integers from 0 to 100. The ratio choices are 1:1, 3:4, 4:3, 1:2 and 2:1, applied when both types have ammo and a safe throwing opportunity. Friendly throwing policy stays unchanged. Scaling affects enemy Bot bullets and M67/F1 blasts against security players/Bots only; it does not alter accuracy, reaction, flash effects, rockets, suicide bombers or objectives.
+New in 1.0.8: **Install / Repair** checks and installs the server inside the launcher, with progress and cancellation. The button above the language selector opens the same tab. Cross-drive Workshop mounts use a reusable cache; **LAN server settings** replaces the map recommendation/sharing page. Retained features include **Server only / Status**, separate opening and gameplay presets, and a read-only gameplay `Default`. Its defaults are friendly supply 25, enhanced enemy supply 32, **flash : frag 3 : 4, bullet damage 100%, frag damage 50%**. Create a copy to edit; damage inputs accept integers from 0 to 100. The ratio choices are 1:1, 3:4, 4:3, 1:2 and 2:1, applied when both types have ammo and a safe throwing opportunity. Friendly throwing policy stays unchanged. Scaling affects enemy Bot bullets and M67/F1 blasts against security players/Bots only; it does not alter accuracy, reaction, flash effects, rockets, suicide bombers or objectives.
 
 New human arrivals deploy after choosing a class/loadout, inheriting the highest remaining quota among existing humans. Reconnecting identities retain their own quota. Humans plus friendly Bots are capped at four; human arrivals displace Bots. Friendly Bots remain capped at two.
 
@@ -172,8 +174,10 @@ The settings tab shows required dependency status/source links on the left and f
 
 1. Download the **Windows release ZIP** from [Releases](https://github.com/ishtli/Insurgency-LAN-Tactical/releases) and extract the entire folder. GitHub's source ZIP is not a ready-to-run build.
 2. Install the original game and subscribe to the four Workshop items linked above.
-3. On a fresh machine, run `SetupServer.cmd`. After confirmation it downloads several GB of Valve server files and official Metamod/SourceMod archives, verifying their pinned SHA-256 hashes. It does not start a room or change antivirus/firewall settings.
-4. Open `InsurgencyLAN.exe`, refresh downloads, confirm dependencies, choose a Checkpoint map and start a local room. Routine play requires no game-console commands.
+3. Open `InsurgencyLAN.exe`, choose **Install / Repair → Check environment**, then **Install / Repair Server** if needed. The launcher downloads Valve server files and verified official Metamod/SourceMod archives, then deploys bundled plugins. Progress and cancellation are in the same tab; no setup script is required.
+4. Return home, refresh downloads, confirm dependencies, choose a Checkpoint map and start a local room. Routine play requires no game-console commands.
+
+Existing servers can be selected on the installation tab. Repair reuses downloads, preserves settings and backs up replaced files. Cross-drive mounts use a persistent server-side cache, refreshed when Steam updates the source files. File checks do not replace an actual launch test.
 
 See [INSTALL.md](docs/INSTALL.md) for an existing server or custom path. Select **English** at the top right to switch the launcher immediately; the preference is stored separately from gameplay profiles. Pages, settings, messages and newly generated review summaries are localized. In-game HUD/chat strings are not fully translated by this release. Display settings remain untouched.
 
@@ -181,7 +185,7 @@ See [INSTALL.md](docs/INSTALL.md) for an existing server or custom path. Select 
 
 Server runtime archives are not redistributed. SuicideBomber is included with its MIT source and notice.
 
-**The 1.0.7 reissue removes medical kits and the Lua Health Kit requirement.** Both native and enhanced difficulty theaters omit medical roles, kits and defibrillators while retaining suicide bombers. Old profiles migrate automatically. Launcher rooms unload the retired `healthkit` plugin without deleting the owner's file or changing Workshop files. Existing server downloads can be reused.
+No external medical plugin is required. Native and enhanced theaters use non-medical equipment and retain suicide bombers. Legacy profiles migrate without deleting owner plugin files or modifying Workshop originals.
 
 ### Profiles, networking and logs
 
@@ -193,7 +197,9 @@ Choose **Server only / Status → Start Server Only** to host without starting a
 
 The highest quota is the largest **allocated** allowance reached on this map, including retry bonuses, not the unused remainder. Personal respawn defaults to 7 seconds; friendly bots do not determine human-team retry eligibility.
 
-Use native server browsing on a physical LAN or share an IP/join link over Tailscale. Tailscale does not automatically carry native LAN discovery broadcasts. This project has no Workshop ID for its generated adapter; complete second-client distribution is not guaranteed. Do not expose RCON publicly.
+**LAN server settings** provides interface selection and address/join-link copying. Use the game's LAN browser on a physical LAN, or a reachable IP/link over Tailscale, which does not carry LAN broadcasts automatically. Friends do not need the launcher, but complete second-client adapter distribution remains unverified. Do not expose RCON publicly.
+
+Manage map subscriptions/downloads in the game or Steam Workshop, then refresh downloads on the home tab. There is no fixed recommendation list. Missing maps from old presets retain their name and are flagged before launch.
 
 Per-map logs are under `insurgency/addons/sourcemod/data/lan-replays` in the server directory. The launcher can generate/read offline summaries. Logs avoid player names, SteamIDs, IPs, chat and RCON passwords. Damage events, shotgun pellets and sampled shots have different counting semantics; see [REPLAY.md](docs/REPLAY.md).
 
@@ -203,7 +209,7 @@ On Windows with .NET Framework 4.x and PowerShell:
 
 ```powershell
 .\scripts\build.ps1 -SelfTest
-.\scripts\package.ps1 -Version 1.0.7
+.\scripts\package.ps1 -Version 1.0.8
 ```
 
 The build downloads a pinned official SourceMod SDK when no local scripting path is provided. `dist/` contains the complete Windows ZIP and SHA-256 checksum. The release omits personal profiles, server paths, logs, credentials and game/Workshop assets.

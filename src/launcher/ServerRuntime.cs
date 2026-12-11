@@ -9,7 +9,8 @@ using System.Threading;
 using System.Text.RegularExpressions;
 
 public static class ManagedServer {
-    private static readonly string resolvedRoot=ServerLocation.Resolve(AppDomain.CurrentDomain.BaseDirectory,Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),Environment.GetEnvironmentVariable("INSURGENCY_LAN_SERVER_ROOT"),@"D:\InsurgencyLAN-ManagedServer");
+    private static string resolvedRoot=ServerLocation.Resolve(AppDomain.CurrentDomain.BaseDirectory,Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),Environment.GetEnvironmentVariable("INSURGENCY_LAN_SERVER_ROOT"),@"D:\InsurgencyLAN-ManagedServer");
+    internal static void UseRoot(string root){resolvedRoot=Path.GetFullPath(root);}
     public static string Root {get{return resolvedRoot;}}
     public const int GamePort=27016, SidePort=27006;
     public static string HostAddress {get;private set;}
@@ -49,7 +50,7 @@ public static class ManagedServer {
         Process process=null;bool prepared=false;
         try{
         cancellation.ThrowIfCancellationRequested();prepared=true;
-        LanSession.Install(Root,p.Map,p.Theater(),new PlayPreset{FriendlyBots=p.FriendlyBots},p.Enemies,Math.Min(p.Difficulty,3),p.MaxRounds,p.FriendlyFire);LanSession.Mount(Root,p.Theater(),content);AiEnhancements.Install(Root,p,content);LanSession.MountMap(Root,p.Map,content);LanSession.WriteWorkshopList(Root,p.Theater(),p.Map,content);
+        LanSession.Install(Root,p.Map,p.Theater(),new PlayPreset{FriendlyBots=p.FriendlyBots},p.Enemies,Math.Min(p.Difficulty,3),p.MaxRounds,p.FriendlyFire);LanSession.Mount(Root,p.Theater(),content,cancellation);AiEnhancements.Install(Root,p,content);LanSession.MountMap(Root,p.Map,content,cancellation);LanSession.WriteWorkshopList(Root,p.Theater(),p.Map,content);
         secret=Convert.ToBase64String(Guid.NewGuid().ToByteArray());
         string rules=ProfileStore.Rules(p)+"\nsm_tactical_host_steamid \""+GameInstall.ActiveSteamId()+"\"\nsm_tactical_host_ip \""+HostAddress+"\"\nrcon_password \""+secret+"\"\nlog on\n";
         File.WriteAllText(Path.Combine(LanSession.SessionDir(Root),@"cfg\codex_lan_rules.cfg"),rules,Encoding.ASCII);

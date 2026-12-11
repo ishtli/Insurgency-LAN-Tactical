@@ -3,6 +3,11 @@ using System.IO;
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 public static class ServerLocation {
+    public static void Save(string bundleRoot,string root){
+        string path=Path.Combine(Path.GetFullPath(bundleRoot),"server-path.txt");ResourceMount.NoLinks(path);
+        string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try{File.WriteAllText(temp,Path.GetFullPath(root),new System.Text.UTF8Encoding(false));if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);}finally{if(File.Exists(temp))File.Delete(temp);}
+    }
     public static string Resolve(string bundleRoot,string localData,string environmentRoot,string legacyRoot){
         string bundle=Path.GetFullPath(bundleRoot);
         if(!String.IsNullOrWhiteSpace(environmentRoot))return Absolute(environmentRoot,bundle);

@@ -162,12 +162,10 @@ public sealed class MapSpec {
             new MapSpec {Name="Dry Canal", Token="drycanal_coop"},
             new MapSpec {Name="Heights", Token="heights_coop"},
             new MapSpec {Name="Sinjar", Token="sinjar_coop"},
-            new MapSpec {Name="The Raid · 自定义近距离攻坚", Token="the_raid_coop_ws", Id="492051918"},
-            new MapSpec {Name="The Burbs · 自定义住宅区", Token="the_burbs_coop", Id="346843105"},
-            new MapSpec {Name="Tunnel Rats · 自定义地下空间", Token="tunnel_rats_coop_ws", Id="284971476"}
         };
+        maps.RemoveAll(m=>!c.Maps.Contains(m.Token));
         var existing = new HashSet<string>(maps.Select(m => m.Token), StringComparer.OrdinalIgnoreCase);
-        foreach (string token in c.Maps.OrderBy(x=>x)) if (token.IndexOf("coop", StringComparison.OrdinalIgnoreCase) >= 0 && existing.Add(token)) maps.Add(new MapSpec {Name=token + " · 已下载（兼容性待试）", Token=token});
+        foreach (string token in c.Maps.OrderBy(x=>x)) if (token.IndexOf("coop", StringComparison.OrdinalIgnoreCase) >= 0 && existing.Add(token)) maps.Add(new MapSpec {Name=token + " · 已下载", Token=token});
         return maps;
     }
 }
@@ -295,7 +293,7 @@ public static class LanSession {
         }
         File.WriteAllText(Path.Combine(dir,"codex_subscribed_file_ids.txt"),String.Join("\n",ids)+(ids.Count>0?"\n":""),Encoding.ASCII);
     }
-    public static void Mount(string root,ModSpec mod,LocalContent content) {
+    public static void Mount(string root,ModSpec mod,LocalContent content,System.Threading.CancellationToken cancellation=default(System.Threading.CancellationToken)) {
         string dir=SessionDir(root);CheckLocation(root,dir);
         if(!File.Exists(Path.Combine(dir,"owner.txt"))||File.ReadAllText(Path.Combine(dir,"owner.txt"))!=Marker)throw new IOException("本次配置尚未准备完成");
         string custom=Path.GetDirectoryName(dir),list=Path.Combine(dir,"mounts.txt");
@@ -306,7 +304,7 @@ public static class LanSession {
                 string destination=Path.Combine(custom,name);
                 if(File.Exists(destination))throw new IOException("临时资源名称已存在，请先清理上次配置："+name);
                 File.AppendAllText(list,name+"\n",Encoding.UTF8);
-                if(!CreateHardLink(destination,source,IntPtr.Zero))throw new IOException("无法加载本地模组文件。请将本地模组与游戏放在同一磁盘后重试。\n"+Path.GetFileName(source));
+                ResourceMount.Mount(root,source,destination,cancellation);
             }
         }
     }
@@ -315,7 +313,7 @@ public static class LanSession {
         if(File.Exists(Path.Combine(root,@"insurgency\maps",map+".bsp")))return true;
         return content.MapArchives.ContainsKey(map)&&content.MapArchives[map].Count>0&&content.MapArchives[map].All(File.Exists);
     }
-    public static void MountMap(string root,string map,LocalContent content){
+    public static void MountMap(string root,string map,LocalContent content,System.Threading.CancellationToken cancellation=default(System.Threading.CancellationToken)){
         if(!LocalContent.SafeToken(map))throw new ArgumentException("地图名称无效");
         if(File.Exists(Path.Combine(root,@"insurgency\maps",map+".bsp")))return;
         if(!MapReady(root,map,content))throw new IOException("服务端缺少这张地图的完整地图包和导航资源："+map);
@@ -325,7 +323,7 @@ public static class LanSession {
             string name="zz_codex_lan_map_"+map+"_"+Path.GetFileName(source),destination=Path.Combine(Path.GetDirectoryName(dir),name);
             if(File.Exists(destination))throw new IOException("临时地图资源名称已存在，请先清理："+name);
             File.AppendAllText(Path.Combine(dir,"mounts.txt"),name+"\n",Encoding.UTF8);
-            if(!CreateHardLink(destination,source,IntPtr.Zero))File.Copy(source,destination,false);
+            ResourceMount.Mount(root,source,destination,cancellation);
         }
     }
     public static void Cleanup(string root) {

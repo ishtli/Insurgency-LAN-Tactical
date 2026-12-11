@@ -1,4 +1,4 @@
-param([string]$Version='1.0.7',[string]$BuildDirectory)
+param([string]$Version='1.0.8',[string]$BuildDirectory)
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -12,14 +12,12 @@ foreach($required in @('InsurgencyLAN.exe','server-plugins\tactical_assist.smx',
 Copy-Item -LiteralPath (Join-Path $built 'InsurgencyLAN.exe') -Destination $package
 Copy-Item -LiteralPath (Join-Path $built 'server-plugins') -Destination $package -Recurse
 Copy-Item -LiteralPath (Join-Path $built 'presets') -Destination $package -Recurse
-foreach($name in @('README.md','LICENSE','CHANGELOG.md','dependencies.json','SetupServer.cmd')){Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $package}
+foreach($name in @('README.md','LICENSE','CHANGELOG.md','dependencies.json')){Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $package}
 foreach($dir in @('docs','LICENSES')){Copy-Item -LiteralPath (Join-Path $repo $dir) -Destination $package -Recurse}
-[IO.Directory]::CreateDirectory((Join-Path $package 'scripts'))|Out-Null
-foreach($name in @('common.ps1','setup-server.ps1')){Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $package 'scripts')}
 $source=Join-Path $package 'source'
 [IO.Directory]::CreateDirectory($source)|Out-Null
 foreach($dir in @('src','vendor','gamedata','tests','scripts')){Copy-Item -LiteralPath (Join-Path $repo $dir) -Destination $source -Recurse}
-foreach($name in @('README.md','LICENSE','CHANGELOG.md','dependencies.json','SetupServer.cmd')){Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $source}
+foreach($name in @('README.md','LICENSE','CHANGELOG.md','dependencies.json')){Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $source}
 foreach($dir in @('docs','LICENSES')){Copy-Item -LiteralPath (Join-Path $repo $dir) -Destination $source -Recurse}
 $forbidden=@(Get-ChildItem -LiteralPath $package -Recurse -File|Where-Object {$_.Extension -in @('.log','.jsonl','.dmp','.mdmp','.vpk','.bsp','.nav') -or $_.Name -match '(?i)rcon-secret|host-readiness|hit-study|working-handoff|healthkit\.(sp|smx)$'})
 if($forbidden.Count){throw 'Personal data, game assets or excluded medical files found in package'}
