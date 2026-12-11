@@ -25,6 +25,8 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 
 **1.0.6：总体／枪法与战术难度分开选择，修复首次安装脚本，启动器支持简体中文与 English 即时切换。** 保留 1.0.5 的两名友军上限、跟随、掩护与姿态规则。设置页按功能滚动排列，保留依赖状态与来源链接；首页可开启完整游玩记录。默认预设为 `TacticalRehearsal-Main`。旧预设自动迁移，不丢失已有公开设置。
 
+发布默认配置：Contact、20 名敌军、2 名友军、总体／枪法 4、战术 7、整图 10 轮；开局 5 次额外复活，新目标沿用本图最高额度，每次失败重试加 1。友军伤害、虚拟局域网兼容与游玩日志默认开启。
+
 **截至本版本，友军 AI 尚未完成，跟随与掩护仍在改进中。**
 
 支持游戏 Steam App **222880**，不是《Insurgency: Sandstorm》。项目优先验证单人本地体验，1–4 人合作是目标；跨电脑资源下载与所有地图的回滚仍需要更多实测。没有宣称取得或完整复刻某个私人服务器的配置。
@@ -139,7 +141,7 @@ The ZIP does not redistribute game or Workshop assets. This project has no separ
 
 The project prioritizes locally tested single-player co-op. A 1–4 player LAN workflow is intended, but multi-client resource distribution and every map's restart/spawn behavior are not fully validated.
 
-- Checkpoint map selection, saved profiles with readable JSON filenames, load/save/import/export/delete, independent AI difficulty, enemy count and friendly bots. The default profile is `TacticalRehearsal-Main`.
+- Checkpoint map selection, saved profiles with readable JSON filenames, load/save/import/export/delete, independent AI difficulty, enemy count and friendly bots. The default profile is `TacticalRehearsal-Main`: Contact, 20 enemies, 2 friendlies, overall/shooting 4, tactics 7, 10 rounds, 5 extra starting lives, carry the highest allowance, and +1 life per retry. Friendly fire, virtual LAN compatibility and logs are on.
 - Original AB levels 0–3; shared perception/teamwork at 4–10 with graded aim, reaction, burst gaps, grenade error and post-blast timing. Level 4 rewards quick peeks but corrects its aim during sustained exposure. **`impossible`** targets strong human-like execution; equivalence to a human skill rank is not established.
 - Separate **Overall / shooting** and **AI tactics** selectors. Choosing overall resets tactics to match; tactics can then be raised independently. Overall 4 / tactics 10 retains tier-4 aim and reaction with tier-10 grenade accuracy and post-blast timing. Native tiers 0–3 offer their matching native behavior or enhanced tactics 4–10. Crossing into enhanced tactics also selects the existing BR/TCE loadout layer. In-room votes retain both values; crossing the native/enhanced boundary reloads the map with a warning.
 - Individual extra-respawn quotas, opening allowance 0–10, fixed or highest-allocated quota at the next objective.

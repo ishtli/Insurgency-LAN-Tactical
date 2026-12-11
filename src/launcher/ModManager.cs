@@ -127,11 +127,12 @@ public sealed class SessionProfile {
         if(!assisted){p.Module("feedback").Enabled=true;p.Module("feedback").Options["killText"]="0";p.Module("feedback").Options["killSound"]="0";}
         return p;
     }
-    // Matches the owner's saved 1.0.1 preset; all other module settings retain
+    // Matches the owner's saved 1.0.6 release preset; all other module settings retain
     // their validated defaults and continue to migrate through ProfileStore.
     public static SessionProfile CreateMain(bool assisted) {
         var p=Create(MainName,assisted);
-        p.Enemies=20;p.Difficulty=assisted?5:1;p.FriendlyBots=MaxFriendlyBots;
+        p.Map="contact_coop";p.Enemies=20;p.Difficulty=assisted?4:1;p.TacticalDifficulty=assisted?(int?)7:null;p.FriendlyBots=MaxFriendlyBots;p.VirtualLan=true;
+        p.Module("stage").Options["lives"]="5";p.Module("stage").Options["carryFixed"]="0";
         p.Module("healthkit").Enabled=true;
         return p;
     }

@@ -23,7 +23,13 @@ function Run-Cmd([string]$Name,[string]$Arguments,[string]$InputText){
     $start.EnvironmentVariables.Remove('INSURGENCY_LAN_SERVER_ROOT')
     # Reproduce a pwsh -> cmd -> powershell chain without changing host settings.
     $start.EnvironmentVariables['PSModulePath']=(Join-Path $env:ProgramFiles 'PowerShell\7\Modules')+';'+$env:PSModulePath
-    $process=[Diagnostics.Process]::Start($start)
+    # .NET Framework's redirected stdin inherits Console.InputEncoding. On
+    # UTF-8 CI hosts that can prepend a BOM to "y", unlike actual keyboard input.
+    $inputEncoding=[Console]::InputEncoding
+    try{
+        if($inputEncoding.CodePage -eq 65001){[Console]::InputEncoding=New-Object Text.UTF8Encoding $false}
+        $process=[Diagnostics.Process]::Start($start)
+    }finally{[Console]::InputEncoding=$inputEncoding}
     $stdout=$process.StandardOutput.ReadToEndAsync();$stderr=$process.StandardError.ReadToEndAsync()
     $process.StandardInput.Write($InputText);$process.StandardInput.Close()
     if(-not $process.WaitForExit(30000)){$process.Kill();throw "Installer test timed out: $Name"}
