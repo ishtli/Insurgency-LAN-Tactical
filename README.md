@@ -2,7 +2,7 @@
 
 [中文说明](#中文说明) · [English](#english) · [下载 / Releases](https://github.com/ishtli/Insurgency-LAN-Tactical/releases)
 
-1.0.6：[本版变化](docs/RELEASE_NOTES_1.0.6.md) · [AI 难度设计](docs/AI_BALANCE.md) · [实际验证与限制](docs/VALIDATION_1.0.6.md)
+1.0.7：[本版变化](docs/RELEASE_NOTES_1.0.7.md) · [AI 难度设计](docs/AI_BALANCE.md) · [实际验证与限制](docs/VALIDATION_1.0.7.md)
 
 ## 中文说明
 
@@ -23,9 +23,11 @@
 
 Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅助插件。以公开版 **35 Angry Bots** 为基础，提供 AI 难度、个人复活、阶段失败重试、状态显示和离线复盘。
 
-**1.0.6：总体／枪法与战术难度分开选择，修复首次安装脚本，启动器支持简体中文与 English 即时切换。** 保留 1.0.5 的两名友军上限、跟随、掩护与姿态规则。设置页按功能滚动排列，保留依赖状态与来源链接；首页可开启完整游玩记录。默认预设为 `TacticalRehearsal-Main`。旧预设自动迁移，不丢失已有公开设置。
+**1.0.7：新增“仅开服 / 服务器状态”；开局预设与玩法配置独立保存。** 第二页提供只读 `Default`、自定义配置、我方装备点数、敌方闪光弹／手雷使用比例与伤害百分比。保留独立枪法／战术难度、两名友军上限、跟随、掩护与姿态规则，以及中英文切换和离线复盘。
 
 发布默认配置：Contact、20 名敌军、2 名友军、总体／枪法 4、战术 7、整图 10 轮；开局 5 次额外复活，新目标沿用本图最高额度，每次失败重试加 1。友军伤害、虚拟局域网兼容与游玩日志默认开启。
+
+第二页 `Default`：我方 25 点、增强敌方 32 点；**闪光弹 : 手雷 = 3 : 4，子弹伤害 100%，手雷伤害 50%**。点“新建副本”后可编辑。伤害数字框允许输入 0–100；只影响敌方 Bot 对玩家及友军的相应伤害，不改变枪法、反应或射速。投掷比例在两种弹药和安全投掷条件均满足时生效，友军出手策略保持不变。
 
 **截至本版本，友军 AI 尚未完成，跟随与掩护仍在改进中。**
 
@@ -33,13 +35,15 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 
 | 模块 | 行为 |
 | --- | --- |
-| 开局与预设 | 选择 Checkpoint 地图、敌人数、友方 AI、独立难度；保存、导入、导出或删除整套设置。JSON 文件名包含预设名称，旧哈希文件名会迁移 |
+| 开局与预设 | 首页保存、加载、导入、导出只作用于首页选项；第二页玩法配置单独管理，Default 不可覆盖。JSON 含明文名称 |
+| 仅开服 | 不启动游戏；显示进程、地图、真人／队友／敌军人数、内存、服务端 FPS 和运行时间。关闭窗口转到托盘；可停止服务器或稍后启动客户端加入 |
 | 难度 0–3 | 原版 AB 难度 |
 | 难度 4–9 | 共用感知和协作能力，逐档调整瞄准误差、反应、点射间隔、投掷落点与爆炸后推进延迟；4 档为快速探头保留反击窗口 |
 | 难度 10 | `impossible`，以快速而准确的头胸射击与及时反清为调校目标；不宣称已等同某个人类段位 |
 | 独立战术难度 | 选择总体档位时自动同步；右侧可额外上调战术。例：总体 4、战术 10 保留 4 档枪法／反应，使用 10 档投掷精度及爆炸后推进时机。局内投票也分开，两项都写入复盘 |
 | 敌人数 | 5 / 10 / 15 / 20 / 25 / 30 / 35，可独立于难度选择 |
 | 个人复活 | 每人独立额度；开局额外复活可选 0–10 次，首次部署免费 |
+| 中途加入 | 新玩家确认职业与装备后直接部署，继承其他真人当前剩余复活次数的最大值；重连保留自身额度。真人与 AI 队友合计最多 4 人，真人加入时优先移除 AI 队友 |
 | 新目标额度 | 固定次数，或沿用本图曾分配的最高额度；攻转守不补满 |
 | 失败重试 | 进攻、守点失败均恢复到该点的进攻开始；按设置增加并补满额度 |
 | 状态显示 | 常驻显示 HP、护甲等级、敌人数、剩余复活及目标进度；只提示击杀 |
@@ -85,7 +89,9 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 
 首页只保留开局次数、每次重试增量、固定 / 沿用最大额度；两个互斥选项都可直接点击切换。重生等待、重试上限、重生点后退、守点计时等在“玩法设置 / 依赖状态”的对应功能区调整；关闭阶段模块后首页对应区域变灰，已有数值保留。
 
-预设保存在启动器旁的 `presets/` 文件夹。文件名含预设名称和 8 位校验后缀；旧版纯哈希文件名在启动时按文件内容迁移。若与发布包默认预设撞名，用户保存的设置优先；不同内容的冲突文件会保留为带名称的副本。可在首页选中后点“删除预设”。升级时先退出旧启动器，再把旧 `presets/` 复制到新版本目录。
+开局预设保存在启动器旁的 `presets/`，第二页玩法配置在 `presets/gameplay/`，两者互不覆盖。内置 `Default` 只读；修改前点“新建副本”，保存后可单独选择、导入或导出。首页日志开关仍属于开局预设。文件名与 JSON 都包含明文名称。旧整套预设在首页加载时只提取首页选项；在第二页导入时只提取玩法设置。启动时会将旧 Main 的非默认玩法保存为独立迁移配置。升级时先关闭旧房间及启动器，再复制整个旧 `presets/` 文件夹（含子目录）到新版。
+
+只开房间：先选好首页和第二页配置，再到“仅开服 / 服务器状态”点“仅启动服务器”。就绪后可以分享地址；房主不必进入游戏。关闭启动器窗口会进入托盘继续监控，点击“停止服务器”或托盘“停止房间并退出”才结束独立房间。以后点“启动游戏并加入”也可以，退出该客户端不会关服。首页原有一键开局仍在退出游戏后自动关服。
 
 “沿用最大额度”指本图曾分配的最高额外复活额度，包含失败重试增加的额度，**不是剩余未用次数**。默认个人复活等待 7 秒；AI 队友的生死和额度不参与真人失败判断。
 
@@ -105,7 +111,7 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 .\scripts\build.ps1 -SelfTest
 # 使用已有 SDK：
 .\scripts\build.ps1 -SourceModScripting 'C:\SDK\sourcemod\scripting' -SelfTest
-.\scripts\package.ps1 -Version 1.0.6
+.\scripts\package.ps1 -Version 1.0.7
 ```
 
 输出在 `dist/`：完整 Windows ZIP 与 `SHA256SUMS.txt`。只上传这些公开成品；不要上传自己的 `presets/`、`server-path.txt`、实战日志、服务端目录、RCON 配置或游戏资源。源码授权文件与对应 SourcePawn 源码随包提供。
@@ -137,9 +143,13 @@ The ZIP does not redistribute game or Workshop assets. This project has no separ
 
 ### Project and features
 
-**Insurgency LAN Tactical 1.0.6** is a Windows launcher and SourceMod gameplay helper for **Insurgency (2014), Steam App 222880**. It builds on the public 35 Angry Bots Workshop package. This is not a Sandstorm mod or an exact reproduction of a private server.
+**Insurgency LAN Tactical 1.0.7** is a Windows launcher and SourceMod gameplay helper for **Insurgency (2014), Steam App 222880**. It builds on the public 35 Angry Bots Workshop package. This is not a Sandstorm mod or an exact reproduction of a private server.
 
 The project prioritizes locally tested single-player co-op. A 1–4 player LAN workflow is intended, but multi-client resource distribution and every map's restart/spawn behavior are not fully validated.
+
+New in 1.0.7: **Server only / Status**, separate opening and gameplay presets, and a read-only gameplay `Default`. Its defaults are friendly supply 25, enhanced enemy supply 32, **flash : frag 3 : 4, bullet damage 100%, frag damage 50%**. Create a copy to edit; damage inputs accept integers from 0 to 100. The ratio choices are 1:1, 3:4, 4:3, 1:2 and 2:1, applied when both types have ammo and a safe throwing opportunity. Friendly throwing policy stays unchanged. Scaling affects enemy Bot bullets and M67/F1 blasts against security players/Bots only; it does not alter accuracy, reaction, flash effects, rockets, suicide bombers or objectives.
+
+New human arrivals deploy after choosing a class/loadout, inheriting the highest remaining quota among existing humans. Reconnecting identities retain their own quota. Humans plus friendly Bots are capped at four; human arrivals displace Bots. Friendly Bots remain capped at two.
 
 - Checkpoint map selection, saved profiles with readable JSON filenames, load/save/import/export/delete, independent AI difficulty, enemy count and friendly bots. The default profile is `TacticalRehearsal-Main`: Contact, 20 enemies, 2 friendlies, overall/shooting 4, tactics 7, 10 rounds, 5 extra starting lives, carry the highest allowance, and +1 life per retry. Friendly fire, virtual LAN compatibility and logs are on.
 - Original AB levels 0–3; shared perception/teamwork at 4–10 with graded aim, reaction, burst gaps, grenade error and post-blast timing. Level 4 rewards quick peeks but corrects its aim during sustained exposure. **`impossible`** targets strong human-like execution; equivalence to a human skill rank is not established.
@@ -156,7 +166,7 @@ Friendly and enemy reports stay within their teams. Sight and direct-aim detecti
 
 **Friendly AI remains unfinished; following and cover are still under development.** Ground-loot protection preserves a human player’s current firearms while native grenade pickup remains available. Friendly following combines engine navigation, physically connected points from the leader’s grounded route and reachable nearby positions on the correct floor.
 
-Friendly per-bot shooting follows the grade mapping above; native cvars remain global. Buy plans are clipped to the player's 25-point budget before native purchase, then per-client totals are normalized; enhanced enemy supply defaults to 32. Isolated-server inventory checks found two flashes/two frags and 25 supply for friends. Enemy capacity varies by role/carrier. Human players can edit their kits. Follow feel, audible warnings and complex multi-map engagements still require human checks; see the 1.0.5 validation record.
+Friendly per-bot shooting follows the grade mapping above; native cvars remain global. Buy plans are clipped to the selected friendly budget before native purchase, then per-client totals are normalized; defaults are 25 for friendlies and 32 for enhanced enemies. Earlier isolated-server inventory checks found two flashes/two frags and 25 supply for friends. Enemy capacity varies by role/carrier. Human players can edit their kits. Follow feel, audible warnings and complex multi-map engagements still require human checks; see the 1.0.5 validation record.
 
 The settings tab shows required dependency status/source links on the left and functional sections in one scrollable right pane. Required modules stay enabled; hidden AI knobs are normalized on profile load. Only one enhanced-enemy supply control is exposed.
 
@@ -180,7 +190,9 @@ Server runtime archives are not redistributed. SuicideBomber is included with it
 
 The home page contains only opening lives, retry increment and fixed/highest quota selection. Advanced options and the module toggle remain under module settings; disabling the module grays out the home controls without erasing values.
 
-Profiles live in `presets/` next to the launcher. Filenames include the profile name and an eight-character hash; old hash-only files migrate on launch. Saved settings take priority over the bundled factory preset, and other conflicting files remain as readable copies. Close the old launcher and copy its `presets/` folder into the new release folder when upgrading. Remove an unwanted profile with **Delete Preset**.
+Opening presets live in `presets/`; gameplay configurations live in `presets/gameplay/`. Loading either leaves the other page unchanged. `Default` is embedded and read-only; use **New Copy** to edit it. The logging switch belongs to opening presets. Legacy whole-profile files can be loaded on the home page for opening settings or imported on page two for gameplay settings. Existing non-default Main gameplay is preserved as a separate migrated configuration at startup. Close the old room and launcher, then copy the entire old `presets/` tree into the new folder when upgrading.
+
+Choose **Server only / Status → Start Server Only** to host without starting a client. It uses both pages' current settings and monitors process health, map, population, FPS, memory and uptime. Closing the launcher window hides it to the tray and keeps monitoring. Use **Stop Server** or the tray's stop-and-exit action to end the room. You can launch a client and join later; exiting it leaves this independent server running. The original home-page one-click mode still stops its server when its client exits.
 
 The highest quota is the largest **allocated** allowance reached on this map, including retry bonuses, not the unused remainder. Personal respawn defaults to 7 seconds; friendly bots do not determine human-team retry eligibility.
 
@@ -194,7 +206,7 @@ On Windows with .NET Framework 4.x and PowerShell:
 
 ```powershell
 .\scripts\build.ps1 -SelfTest
-.\scripts\package.ps1 -Version 1.0.6
+.\scripts\package.ps1 -Version 1.0.7
 ```
 
 The build downloads a pinned official SourceMod SDK when no local scripting path is provided. `dist/` contains the complete Windows ZIP and SHA-256 checksum. The release omits personal profiles, server paths, logs, credentials and game/Workshop assets.

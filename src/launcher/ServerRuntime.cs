@@ -29,21 +29,36 @@ public static class ManagedServer {
         return RuntimeBundle.GamedataIssue(bundleRoot);
     }
     public static void AssertBundle(SessionProfile p,string bundleRoot){string issue=BundleIssue(p,bundleRoot);if(issue!=null)throw new IOException(issue);}
-    public static Process Start(SessionProfile p,LocalContent content){
+    public static Process Start(SessionProfile p,LocalContent content){return Start(p,content,CancellationToken.None);}
+    public static Process Start(SessionProfile p,LocalContent content,CancellationToken cancellation){
+        using(var gate=new Mutex(false,"Local\\InsurgencyLAN-Host-"+GamePort+"-"+SidePort)){
+            bool owned=false;try{try{owned=gate.WaitOne(0);}catch(AbandonedMutexException){owned=true;}
+                if(!owned)throw new IOException("另一个启动器正在准备服务器，请稍候。");
+                return StartLocked(p,content,cancellation);
+            }finally{if(owned)gate.ReleaseMutex();}
+        }
+    }
+    private static Process StartLocked(SessionProfile p,LocalContent content,CancellationToken cancellation){
+        cancellation.ThrowIfCancellationRequested();
         p.Validate();AssertBundle(p,AppDomain.CurrentDomain.BaseDirectory);if(!ProfileReady(p))throw new IOException(ReadinessMessage(p));
         if(String.IsNullOrWhiteSpace(LanSession.CheckpointCycle(Root)))throw new IOException("未找到已安装的 Checkpoint 推点地图池，请检查服务端 mapcycle_checkpoint.txt 和地图文件。");
         if(Process.GetProcessesByName("srcds").Any(q=>{try{return String.Equals(q.MainModule.FileName,Path.Combine(Root,"srcds.exe"),StringComparison.OrdinalIgnoreCase);}catch{return true;}}))throw new IOException("本地服务端已在运行，请先退出上次房间。");
         if(System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(e=>e.Port==GamePort||e.Port==SidePort))throw new IOException("服务端端口 27016 或 27006 已被占用。请先退出其它本地房间；启动器启动的客户端会使用独立端口。");
         if(NeedsTacticalCore(p))SyncTacticalPlugin(Root,AppDomain.CurrentDomain.BaseDirectory);
         HostAddress=LanSession.LocalAddress();
+        Process process=null;bool prepared=false;
+        try{
+        cancellation.ThrowIfCancellationRequested();prepared=true;
         LanSession.Install(Root,p.Map,p.Theater(),new PlayPreset{FriendlyBots=p.FriendlyBots},p.Enemies,Math.Min(p.Difficulty,3),p.MaxRounds,p.FriendlyFire);LanSession.Mount(Root,p.Theater(),content);AiEnhancements.Install(Root,p,content);LanSession.MountMap(Root,p.Map,content);LanSession.WriteWorkshopList(Root,p.Theater(),p.Map,content);
         secret=Convert.ToBase64String(Guid.NewGuid().ToByteArray());
         string rules=ProfileStore.Rules(p)+"\nsm_tactical_host_steamid \""+GameInstall.ActiveSteamId()+"\"\nsm_tactical_host_ip \""+HostAddress+"\"\nrcon_password \""+secret+"\"\nlog on\n";
         File.WriteAllText(Path.Combine(LanSession.SessionDir(Root),@"cfg\codex_lan_rules.cfg"),rules,Encoding.ASCII);
-        var process=Process.Start(new ProcessStartInfo(Path.Combine(Root,"srcds.exe"),Arguments(p)) {UseShellExecute=true,WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=Root});
+        cancellation.ThrowIfCancellationRequested();
+        process=Process.Start(new ProcessStartInfo(Path.Combine(Root,"srcds.exe"),Arguments(p)) {UseShellExecute=true,WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=Root});
         string bootError=null;
         DateTime deadline=DateTime.UtcNow.AddSeconds(180);
-        try{while(DateTime.UtcNow<deadline){if(process.HasExited)throw new IOException("本地服务端启动失败，请查看服务端日志。");Thread.Sleep(1500);try{if(Command("status").Contains("hostname")){AssertPluginsLoaded(p,Command("sm plugins list"));if(NeedsTacticalCore(p))AssertRuntime(p,Command("sm_tactical_runtime_status"));ConfigureArmor(Command("listtheateritems"));if(ServerQuery.Ready(HostAddress,GamePort,p.Map))return process;bootError="RCON 已响应，但游戏 UDP 查询尚未就绪。";}}catch(RuntimeDependencyException){throw;}catch(IOException ex){bootError=ex.Message;}catch(SocketException ex){bootError=ex.Message;}}throw new IOException("本地服务端未就绪。"+(bootError==null?"请查看日志。":bootError));}catch{Stop(process);throw;}
+        while(DateTime.UtcNow<deadline){if(process.HasExited)throw new IOException("本地服务端启动失败，请查看服务端日志。");if(cancellation.WaitHandle.WaitOne(1500))cancellation.ThrowIfCancellationRequested();try{if(Command("status").Contains("hostname")){AssertPluginsLoaded(p,Command("sm plugins list"));if(NeedsTacticalCore(p))AssertRuntime(p,Command("sm_tactical_runtime_status"));ConfigureArmor(Command("listtheateritems"));if(ServerQuery.Ready(HostAddress,GamePort,p.Map)){cancellation.ThrowIfCancellationRequested();return process;}bootError="RCON 已响应，但游戏 UDP 查询尚未就绪。";}}catch(RuntimeDependencyException){throw;}catch(IOException ex){bootError=ex.Message;}catch(SocketException ex){bootError=ex.Message;}}throw new IOException("本地服务端未就绪。"+(bootError==null?"请查看日志。":bootError));
+        }catch(Exception startupError){try{if(process!=null)Stop(process);else if(prepared)LanSession.Cleanup(Root);}catch(Exception cleanupError){throw new IOException("启动失败且配置未能完整清理："+startupError.Message+" / "+cleanupError.Message,cleanupError);}throw;}
     }
     public static string Arguments(SessionProfile p){p.Validate();return "-game insurgency -console -insecure -nobattleye -strictportbind -ip 0.0.0.0 -maxplayers 48 -port "+GamePort+" -clientport "+SidePort+" -tickrate 64 -workshop +sv_master_legacy_mode 1 +setmaster disable +sv_workshop_enabled 1 +sv_workshop_list_file codex_subscribed_file_ids.txt +sv_workshop_mapcycle_start 0 +sv_workshop_mapcycle_random 0 +servercfgfile codex_lan_rules.cfg +exec codex_lan_rules.cfg +map "+p.Map+" checkpoint";}
     public static string Command(string command){using(var r=new LocalRcon(GamePort,secret))return r.Execute(command);}
@@ -55,7 +70,7 @@ public static class ManagedServer {
         var required=new List<string>();if(p.Enabled("healthkit"))required.Add("Lua Health Kit");if(p.Enabled("bomber"))required.Add("SuicideBomber");if(p.RequiresPlugin("hud")||p.RequiresPlugin("feedback")||p.RequiresPlugin("stage")||p.RequiresPlugin("botvote")||p.RequiresPlugin("aiperception")||p.RequiresPlugin("tcebehavior")||p.RequiresPlugin("replay"))required.Add("Local Tactical Assist");
         var missing=required.Where(name=>!Regex.IsMatch(listing,@"^\s*\d+\s+\"""+Regex.Escape(name)+@"\""\s+\([^\r\n]+\)\s+by\s",RegexOptions.Multiline)).ToArray();
         if(missing.Length>0)throw new IOException("插件未成功加载："+String.Join("、",missing)+"。本次不启动不完整的辅助规则。");
-        if(p.RequiresPlugin("stage")||p.RequiresPlugin("aiperception")||p.RequiresPlugin("tcebehavior")||p.RequiresPlugin("replay")){var match=Regex.Match(listing,"\\\"Local Tactical Assist\\\"\\s+\\(([^)]+)\\)");Version version;Version minimum=new Version(1,0,6);if(!match.Success||!Version.TryParse(match.Groups[1].Value,out version)||version<minimum)throw new IOException("当前 AI 选项需要 Local Tactical Assist "+minimum+" 或更新版本，请使用本版本启动器及配套 server-plugins。");}
+        if(p.RequiresPlugin("stage")||p.RequiresPlugin("aiperception")||p.RequiresPlugin("tcebehavior")||p.RequiresPlugin("replay")){var match=Regex.Match(listing,"\\\"Local Tactical Assist\\\"\\s+\\(([^)]+)\\)");Version version;Version minimum=new Version(1,0,7);if(!match.Success||!Version.TryParse(match.Groups[1].Value,out version)||version<minimum)throw new IOException("当前 AI 选项需要 Local Tactical Assist "+minimum+" 或更新版本，请使用本版本启动器及配套 server-plugins。");}
     }
     public static void AssertRuntime(SessionProfile profile,string output){
         if(!NeedsTacticalCore(profile))return;
@@ -71,7 +86,7 @@ public static class ManagedServer {
         for(int i=0;i<names.Length;i++){if(names[i].Contains("light_armor"))result["light"].Add(i);if(names[i].Contains("heavy_armor"))result["heavy"].Add(i);}return result;
     }
     private static void ConfigureArmor(string output){foreach(var pair in ArmorIds(output))Command("sm_tactical_armor_"+pair.Key+" \""+String.Join(",",pair.Value)+"\"");}
-    public static void Stop(Process process){if(process==null)return;try{if(!process.HasExited){try{Command("quit");}catch{}if(!process.WaitForExit(5000)){process.Kill();if(!process.WaitForExit(5000))throw new IOException("本地服务端尚未退出，保留本次配置以免清理运行中文件。");}}process.Dispose();LanSession.Cleanup(Root);}catch(InvalidOperationException){}}
+    public static void Stop(Process process){if(process==null)return;if(!process.HasExited){try{Command("quit");}catch{}if(!process.WaitForExit(5000)){process.Kill();if(!process.WaitForExit(5000))throw new IOException("本地服务端尚未退出，保留本次配置以免清理运行中文件。");}}LanSession.Cleanup(Root);process.Dispose();}
 }
 
 public static class ServerQuery {

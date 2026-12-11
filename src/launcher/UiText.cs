@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -64,7 +64,7 @@ public sealed class UiTextBinder {
     public UiTextBinder(Control root) { Attach(root); Refresh(); }
     private void Attach(Control control) {
         var combo=control as ComboBox;
-        if(combo!=null && combo.Name!="savedPreset" && combo.Name!="uiLanguage") {
+        if(combo!=null && combo.Name!="savedPreset" && combo.Name!="gameplayPreset" && combo.Name!="uiLanguage") {
             choices.Add(combo); combo.FormattingEnabled=true;
             combo.Format+=(sender,e)=>{if(e.Value!=null)e.Value=UiText.T(e.Value.ToString());};
         }

@@ -6,6 +6,14 @@
 
 结束旧房间后再打开新版。将旧版本的 `presets/` 复制到新版本可保留公开的玩法设置；本版会统一开启必需依赖并重置隐藏 AI 参数。医疗包不再单独关闭。若使用自定义服务端目录，确认新版旁的 `server-path.txt` 仍指向正确位置。不要公开这些个人文件。
 
+1.0.7 起，首页文件只保存开局设置，第二页文件位于 `presets/gameplay/`。升级时复制整个目录树。旧整套文件可在首页提取开局设置，也可在第二页导入玩法设置。内置 `Default` 是只读基线；点“新建副本”后修改并保存。默认伤害为敌方子弹 100%、手雷 50%（可填 0–100），投掷比例为闪光弹 : 手雷 3:4。
+
+### 只开服、不启动游戏
+
+准备依赖并选择两页配置后，打开“仅开服 / 服务器状态”，点击“仅启动服务器”。等待状态变为运行中即可分享房间地址；无需先启动游戏。状态页显示地图、人数、进程、FPS、内存和运行时间，约每五秒更新。
+
+关闭窗口会将启动器留在托盘继续监控。结束房间用“停止服务器”，或托盘中的“停止房间并退出”。需要本机加入时可点“启动游戏并加入”，退出该客户端不会结束独立房间。首页“开始本地游戏 / 开局域网房”仍在游戏退出后自动关服。开服期间设置锁定，需要停止后再调整。
+
 ### 新机器
 
 下载并完整解压 Windows 发布 ZIP，双击 `SetupServer.cmd`。这个命令窗口只负责首次准备，确认后下载官方 SteamCMD、专用服务器 App 237410、Metamod 和 SourceMod，并复制本项目的生产插件及 gamedata。它不启动游戏，不配置公网访问，也不替你订阅工坊。
@@ -43,7 +51,7 @@
 
 右上角选择简体中文或 English，立即切换，语言偏好单独保存在 `%LOCALAPPDATA%\InsurgencyLAN\ui-language.txt`。也可用 `InsurgencyLAN.exe --language en` 或 `--language zh-CN` 临时指定本次语言。没有已保存选择时按 Windows 界面语言选择。
 
-总体难度负责枪法和开火反应；选择总体时右侧战术值自动同步，随后可以单独调高战术。预设 schema 15 中 `TacticalDifficulty: null` 表示跟随总体；具体数字表示更高战术档位。旧预设自动迁移为跟随，不改变原档位。切换界面语言不会修改这些值，也不改游戏分辨率。
+总体难度负责枪法和开火反应；选择总体时右侧战术值自动同步，随后可以单独调高战术。`TacticalDifficulty: null` 表示跟随总体；具体数字表示更高战术档位。旧预设自动迁移，不改变原档位。1.0.7 的分离预设使用各自的 `Kind` 和 schema 1；内部完整配置迁移至 schema 16。切换界面语言不会修改这些值，也不改游戏分辨率。
 
 ### 工坊、地图与联机
 
@@ -56,6 +64,10 @@
 ## English
 
 When upgrading, close the old room first. Copy your previous `presets/` folder to retain exposed gameplay settings. This version normalizes required dependencies and hidden AI parameters; medical support stays enabled. Verify any custom `server-path.txt` locally; do not publish it.
+
+From 1.0.7, home presets contain opening settings only. Gameplay configurations live in `presets/gameplay/`; copy the whole tree when upgrading. Import legacy files on the appropriate page to extract that scope. `Default` is immutable; use **New Copy** before editing. Default enemy bullet/frag damage is 100/50 percent (integer inputs 0–100), with flash:frag weight 3:4.
+
+For hosting without playing, choose **Server only / Status → Start Server Only** after preparing dependencies and selecting both configurations. Closing the window keeps monitoring in the system tray; use **Stop Server** or the tray stop-and-exit action to end the room. Launching a client later is optional, and exiting that client leaves the independent room running. Home-page one-click play still stops its server on client exit. Settings are locked while hosting.
 
 Extract the complete Windows release. `SetupServer.cmd` prompts before downloading official server/runtime files, verifies pinned archive hashes and installs the project plugins. Default server folder: `%LOCALAPPDATA%\InsurgencyLAN\server`. It starts no game or server process and does not modify antivirus/firewall settings.
 
@@ -71,4 +83,4 @@ The CMD wrapper's execution-policy argument is process-local. Review its source 
 
 Subscribe to the Workshop dependencies through Steam, wait for download completion, then refresh the launcher. Selected maps must also have server/navigation resources. Native LAN discovery and direct Tailscale IP/link joining are separate mechanisms. Full second-client adapter/resource delivery remains unverified.
 
-Switch Chinese/English at the launcher's top right, or use `InsurgencyLAN.exe --language en` / `--language zh-CN` for a one-run override. The UI preference is stored separately in `%LOCALAPPDATA%\InsurgencyLAN\ui-language.txt`. Changing overall difficulty synchronizes tactics; the adjacent selector can then raise tactics independently. Schema 15 stores `TacticalDifficulty: null` for coupled behavior, or a higher explicit tier. Legacy profiles migrate to coupled behavior. Language switching does not change profiles or game display settings.
+Switch Chinese/English at the launcher's top right, or use `InsurgencyLAN.exe --language en` / `--language zh-CN` for a one-run override. The UI preference is stored separately in `%LOCALAPPDATA%\InsurgencyLAN\ui-language.txt`. Changing overall difficulty synchronizes tactics; the adjacent selector can then raise tactics independently. `TacticalDifficulty: null` means coupled behavior, with a higher explicit tier allowed. Scoped presets have their own `Kind` and schema 1; the internal full profile migrates to schema 16. Language switching does not change profiles or game display settings.

@@ -8,7 +8,7 @@
 #include <sdkhooks>
 #define STAGES 16
 #define MAX_FRIENDLY_BOTS 2
-#define TACTICAL_VERSION "1.0.6"
+#define TACTICAL_VERSION "1.0.7"
 public Plugin myinfo={name="Local Tactical Assist",author="Local LAN project",description="Individual lives, attack restart, persistent status and separate shooting/tactical difficulty",version=TACTICAL_VERSION};
 ConVar hudOn,healthOn,armorOn,enemiesOn,hudPosition,hudRefresh,feedbackOn,killText,killSound,stageOn,lives,bonus,retryLimit,respawnDelay,retryDelay,summaryOn,disableVictory,disableCA;
 ConVar voteOn,voteAuto,voteSeconds,voteCooldown,friendlyTarget;
@@ -44,11 +44,16 @@ float buddyAttackPos[4][3],buddyAttackAngles[4][3],buddyDefensePos[4][3],buddyDe
 bool buddyHasAttack[4],buddyHasDefense[4];
 #include "replay_log.inc"
 #include "player_pickup.inc"
+#include "enemy_damage.inc"
+#include "late_join.inc"
+#if defined LOCAL_LAN_TESTING
+#include "room107_qa.inc"
+#endif
 public APLRes AskPluginLoad2(Handle myself,bool late,char[] error,int errMax){CreateNative("Tactical_ConsumeRevive",ConsumeRevive);RegPluginLibrary("local_tactical");return APLRes_Success;}
 public void OnPluginStart(){
-    AiInit();HoldInit();SpawnSafetyInit();PickupInit();
+    AiInit();HoldInit();SpawnSafetyInit();PickupInit();EnemyDamageInit();JoinInit();RegServerCmd("sm_tactical_room_status",RoomStatus);
     hudOn=CreateConVar("sm_tactical_hud","1");healthOn=CreateConVar("sm_tactical_hud_health","1");armorOn=CreateConVar("sm_tactical_hud_armor","1");enemiesOn=CreateConVar("sm_tactical_hud_enemies","1");hudPosition=CreateConVar("sm_tactical_hud_position","hint");hudRefresh=CreateConVar("sm_tactical_hud_refreshMs","500", "HUD refresh milliseconds",0,true,250.0,true,2000.0);
-    voteOn=CreateConVar("sm_tactical_botvote","1");voteAuto=CreateConVar("sm_tactical_vote_autoMenu","0");voteSeconds=CreateConVar("sm_tactical_vote_seconds","15","Vote duration",0,true,5.0,true,30.0);voteCooldown=CreateConVar("sm_tactical_vote_cooldown","30","Vote cooldown",0,true,0.0,true,300.0);friendlyTarget=CreateConVar("sm_tactical_friendly_target","0","Friendly AI units, independently of human slots",0,true,0.0,true,2.0);friendlyTarget.SetBounds(ConVarBound_Upper,true,2.0);if(friendlyTarget.IntValue>MAX_FRIENDLY_BOTS)friendlyTarget.IntValue=MAX_FRIENDLY_BOTS;
+    voteOn=CreateConVar("sm_tactical_botvote","1");voteAuto=CreateConVar("sm_tactical_vote_autoMenu","0");voteSeconds=CreateConVar("sm_tactical_vote_seconds","15","Vote duration",0,true,5.0,true,30.0);voteCooldown=CreateConVar("sm_tactical_vote_cooldown","30","Vote cooldown",0,true,0.0,true,300.0);friendlyTarget=CreateConVar("sm_tactical_friendly_target","0","Desired friendly AI units; humans plus friendlies are capped at four",0,true,0.0,true,2.0);friendlyTarget.SetBounds(ConVarBound_Upper,true,2.0);if(friendlyTarget.IntValue>MAX_FRIENDLY_BOTS)friendlyTarget.IntValue=MAX_FRIENDLY_BOTS;
     progressOn=CreateConVar("sm_tactical_hud_progress","1","Mission progress in the same persistent status panel");carryLives=CreateConVar("sm_tactical_carryLives","2","Fixed personal extra-respawn allocation at each new objective",0,true,0.0,true,20.0);carryFixed=CreateConVar("sm_tactical_carryFixed","1","1=fixed allocation; 0=highest allocation previously reached this map",0,true,0.0,true,1.0);
     hostSteam=CreateConVar("sm_tactical_host_steamid","","Private local host SteamID64; generated per session");hostIp=CreateConVar("sm_tactical_host_ip","127.0.0.1","Local host address");hostUnlimited=CreateConVar("sm_tactical_vote_hostUnlimited","1","The local host bypasses vote cooldowns");hostUnlimited.AddChangeHook(VoteModeChanged);
     armorLight=CreateConVar("sm_tactical_armor_light","0,1","Gear IDs from the current theater");armorHeavy=CreateConVar("sm_tactical_armor_heavy","2,3","Gear IDs from the current theater");
@@ -74,17 +79,17 @@ public void OnMapStart(){replayMapReady=false;SpawnHistoryReset();stage=-1;activ
 public void OnPluginEnd(){ReplayClose("plugin_end");AiLogStats();HoldRestore();AiRestore();RestoreCaptureTime(true);RestoreVoteTimers();if(disableVictory!=null)disableVictory.IntValue=0;if(recovering)RestoreTemporaryRules();}
 public void OnMapEnd(){replayMapReady=false;ReplayClose("map_end");HoldRestore();}
 public void OnConfigsExecuted(){ApplyVoteTimers();AiKeepVote();AiApply();AiMapReset();replayMapReady=true;ReplayOpen();ReplayConfig();ReplayEvent("configs_executed");}
-public void OnClientPutInServer(int client){PickupClient(client);ReplayClientReset(client);aiRole[client][0]=0;spent[client]=0;seenSpawn[client]=attachingExisting&&IsPlayerAlive(client);hasPosition[client]=false;spawnTimer[client]=null;buddySlot[client]=0;respawnFailures[client]=0;menuShown[client]=false;clientVoteAfter[client]=0.0;SDKHook(client,SDKHook_Spawn,AiPostureSpawn);SDKHook(client,SDKHook_WeaponSwitch,AiThrowWeaponSwitch);SDKHook(client,SDKHook_OnTakeDamage,Damage);SDKHook(client,SDKHook_OnTakeDamagePost,AiBenchmarkDamagePost);SDKHook(client,SDKHook_OnTakeDamagePost,ReplayDamagePost);SDKHook(client,SDKHook_TraceAttackPost,ReplayTraced);if(IsFakeClient(client)&&pendingBuddySlot>0){buddySlot[client]=pendingBuddySlot;pendingBuddySlot=0;RequestFrame(ClaimBuddy,GetClientUserId(client));}}
-public void OnClientDisconnect(int client){ReplayEvent("disconnect",client);replayPending[client]=false;Remember(client);if(spawnTimer[client]!=null){delete spawnTimer[client];spawnTimer[client]=null;}hasPosition[client]=false;hasDefendPos[client]=false;RequestFrame(CheckEmpty);}
+public void OnClientPutInServer(int client){JoinClient(client);PickupClient(client);ReplayClientReset(client);aiRole[client][0]=0;spent[client]=0;seenSpawn[client]=attachingExisting&&IsPlayerAlive(client);hasPosition[client]=false;spawnTimer[client]=null;buddySlot[client]=0;respawnFailures[client]=0;menuShown[client]=false;clientVoteAfter[client]=0.0;SDKHook(client,SDKHook_Spawn,AiPostureSpawn);SDKHook(client,SDKHook_WeaponSwitch,AiThrowWeaponSwitch);SDKHook(client,SDKHook_OnTakeDamage,Damage);SDKHook(client,SDKHook_OnTakeDamagePost,AiBenchmarkDamagePost);SDKHook(client,SDKHook_OnTakeDamagePost,ReplayDamagePost);SDKHook(client,SDKHook_TraceAttackPost,ReplayTraced);if(IsFakeClient(client)&&pendingBuddySlot>0){buddySlot[client]=pendingBuddySlot;pendingBuddySlot=0;RequestFrame(ClaimBuddy,GetClientUserId(client));}}
+public void OnClientDisconnect(int client){ReplayEvent("disconnect",client);joinAdmitted[client]=false;joinPending[client]=false;replayPending[client]=false;Remember(client);if(spawnTimer[client]!=null){delete spawnTimer[client];spawnTimer[client]=null;}hasPosition[client]=false;hasDefendPos[client]=false;RequestFrame(CheckEmpty);}
 public void CheckEmpty(any unused){if(Humans()==0&&!fixtureMode){generation++;CancelSpawns();if(recovering)RestoreTemporaryRules();recovering=false;waitingRetry=false;active=false;roundInitialized=false;disableVictory.IntValue=0;}}
 bool Human(int client){if(client<1||client>MaxClients||!IsClientInGame(client)||GetClientTeam(client)!=2)return false;
     #if defined LOCAL_LAN_TESTING
-    if(fixtureMode&&IsFakeClient(client)&&buddySlot[client]==1)return true;
+    if(joinQaHuman[client]||fixtureMode&&IsFakeClient(client)&&buddySlot[client]==1)return true;
     #endif
     return !IsFakeClient(client);}
-bool Unit(int client){return client>0&&client<=MaxClients&&IsClientInGame(client)&&GetClientTeam(client)==2&&(!IsFakeClient(client)||buddySlot[client]>0);}
+bool Unit(int client){return client>0&&client<=MaxClients&&IsClientInGame(client)&&GetClientTeam(client)==2&&(Human(client)||buddySlot[client]>0);}
 int CurrentStage(){int obj=FindEntityByClassname(-1,"ins_objective_resource");if(obj==-1)return -1;return GetEntProp(obj,Prop_Send,"m_nActivePushPointIndex");}
-void PlayerIdentity(int client,char[] key,int size){if(IsFakeClient(client))Format(key,size,"buddy_%d",buddySlot[client]);else if(!GetClientAuthId(client,AuthId_SteamID64,key,size))Format(key,size,"pending_%d",GetClientUserId(client));}
+void PlayerIdentity(int client,char[] key,int size){if(JoinHumanClient(client)&&JoinIdentity(client,key,size))return;if(IsFakeClient(client))Format(key,size,"buddy_%d",buddySlot[client]);else if(!GetClientAuthId(client,AuthId_SteamID64,key,size))Format(key,size,"pending_%d",GetClientUserId(client));}
 void Remember(int client){if(!Unit(client))return;char key[64];PlayerIdentity(client,key,sizeof(key));ledger.SetValue(key,spent[client]);}
 int Budget(){return stage>=0&&stage<STAGES?LifeAccruedAllocation(baseBudgetSet[stage]?baseBudget[stage]:lives.IntValue,retries[stage],bonus.IntValue):lives.IntValue;}
 void CancelSpawns(){for(int i=1;i<=MaxClients;i++)if(spawnTimer[i]!=null){delete spawnTimer[i];spawnTimer[i]=null;}}
@@ -119,12 +124,13 @@ public Action Damage(int victim,int &attacker,int &inflictor,float &damage,int &
     #if defined LOCAL_LAN_TESTING
     if(testGuard&&Unit(victim)){damage=0.0;return Plugin_Changed;}
     #endif
-    EnsureRound();if(!stageOn.BoolValue||!active)return Plugin_Continue;
+    float multiplier=EnemyDamageMultiplier(victim,attacker,inflictor,type);Action changed=Plugin_Continue;if(multiplier!=1.0){damage*=multiplier;changed=Plugin_Changed;}
+    EnsureRound();if(!stageOn.BoolValue||!active)return changed;
     if(recovering||waitingRetry){damage=0.0;return Plugin_Changed;}
     if(Unit(victim)&&damage>=float(GetClientHealth(victim)))disableVictory.IntValue=1;
-    return Plugin_Continue;
+    return changed;
 }
-public void Spawn(Event e,const char[] name,bool dont){int client=GetClientOfUserId(e.GetInt("userid"));if(client>0&&IsClientInGame(client)){AiClientReset(client);if(IsFakeClient(client))RequestFrame(LogBotSpawn,GetClientUserId(client));if(AiBuddy(client))AiBuddyQueueSupply(client);}if(!Unit(client))return;EnsureRound();seenSpawn[client]=true;respawnFailures[client]=0;char key[64];PlayerIdentity(client,key,sizeof(key));int count;if(ledger.GetValue(key,count))spent[client]=count;
+public void Spawn(Event e,const char[] name,bool dont){int client=GetClientOfUserId(e.GetInt("userid"));if(client>0&&IsClientInGame(client)){AiClientReset(client);if(IsFakeClient(client))RequestFrame(LogBotSpawn,GetClientUserId(client));if(AiBuddy(client))AiBuddyQueueSupply(client);}if(!Unit(client))return;EnsureRound();JoinSpawn(client);seenSpawn[client]=true;respawnFailures[client]=0;char key[64];PlayerIdentity(client,key,sizeof(key));int count;if(ledger.GetValue(key,count))spent[client]=count;
     if(stageOn.BoolValue&&active&&!recovering&&!waitingRetry&&!GameRules_GetProp("m_bCounterAttack")&&CurrentStage()!=stage)NewStage(CurrentStage());
     if(!hasPosition[client]&&!recovering&&!waitingRetry)RequestFrame(SaveSpawn,GetClientUserId(client));
     if(Human(client)&&voteOn.BoolValue&&voteAuto.BoolValue&&!menuShown[client]){menuShown[client]=true;CreateTimer(2.0,WelcomeMenu,GetClientUserId(client),TIMER_FLAG_NO_MAPCHANGE);}ReplaySpawn(client);
@@ -156,7 +162,7 @@ void ReturnToPosition(int client){if(IsFakeClient(client))LoadBuddyPositions(cli
     float safe[3],velocity[3];if(SpawnChoosePosition(client,pos,angles,safe)){TeleportEntity(client,safe,angles,velocity);LogMessage("SPAWN_RETURN userid=%d fake=%d slot=%d stage=%d defense=%d pos=%.0f %.0f %.0f",GetClientUserId(client),IsFakeClient(client),buddySlot[client],stage,defending,safe[0],safe[1],safe[2]);}else LogMessage("SPAWN_POSITION_BLOCKED userid=%d stage=%d defense=%d",GetClientUserId(client),stage,defending);}
 public Action Pulse(Handle timer){
     RestoreCaptureTime(false);
-    EnsureRound();
+    EnsureRound();JoinPulse();
     if(GetGameTime()-lastBuddySync>=1.0){lastBuddySync=GetGameTime();SyncBuddies(false);}
     if(stageOn.BoolValue&&active&&!recovering&&!waitingRetry){TrackPhase();
         int humans,alive,canReturn;for(int i=1;i<=MaxClients;i++)if(Unit(i)&&seenSpawn[i]){if(Human(i)){humans++;if(IsPlayerAlive(i))alive++;else if(spawnTimer[i]!=null||spent[i]<Budget())canReturn++;}if(!IsPlayerAlive(i)&&spawnTimer[i]==null&&spent[i]<Budget()&&respawnFailures[i]<3)spawnTimer[i]=CreateTimer(respawnDelay.FloatValue,AutoRespawn,GetClientUserId(i),TIMER_FLAG_NO_MAPCHANGE);}
@@ -273,15 +279,15 @@ void SyncBuddies(bool force){
         return;
         #endif
     }
-    int target=friendlyTarget.IntValue,count=FriendlyBots();
-    for(int i=1;i<=MaxClients;i++)if(IsClientInGame(i)&&IsFakeClient(i)&&GetClientTeam(i)==2&&buddySlot[i]==0){buddySlot[i]=FreeBuddySlot();if(buddySlot[i]>0)RequestFrame(ClaimBuddy,GetClientUserId(i));}
-    for(int i=MaxClients;i>=1&&count>target;i--)if(IsClientInGame(i)&&IsFakeClient(i)&&GetClientTeam(i)==2&&!Human(i)){Remember(i);KickClientEx(i,"AI teammate count decreased by vote");count--;}
+    int target=SquadBuddyAllowance(friendlyTarget.IntValue,SquadHumans()),count=FriendlyBots();
+    for(int i=1;i<=MaxClients;i++)if(IsClientInGame(i)&&IsFakeClient(i)&&GetClientTeam(i)==2&&!Human(i)&&buddySlot[i]==0){buddySlot[i]=FreeBuddySlot();if(buddySlot[i]>0)RequestFrame(ClaimBuddy,GetClientUserId(i));}
+    for(int i=MaxClients;i>=1&&count>target;i--)if(IsClientInGame(i)&&IsFakeClient(i)&&GetClientTeam(i)==2&&!Human(i)){Remember(i);KickClientEx(i,"AI teammate yields a squad slot");count--;}
     if(count>=target||pendingBuddySlot>0)return;
     int slot=FreeBuddySlot();if(slot==0)return;
     pendingBuddySlot=slot;
     ServerCommand("ins_bot_add");ServerExecute();
 }
-public void ClaimBuddy(any userid){int client=GetClientOfUserId(userid);if(client==0||!IsClientInGame(client)||!IsFakeClient(client)||buddySlot[client]<1)return;if(GetClientTeam(client)!=2)ChangeClientTeam(client,2);AiClientReset(client);LoadBuddyPositions(client);char key[32];PlayerIdentity(client,key,sizeof(key));int used;bool known=ledger.GetValue(key,used);if(known)spent[client]=used;if(!stageOn.BoolValue||!known||spent[client]<Budget()){if(!IsPlayerAlive(client))SDKCall(forceRespawn,client);seenSpawn[client]=IsPlayerAlive(client);if(seenSpawn[client]&&!recovering)ReturnToPosition(client);}AiBuddyQueueSupply(client);LogMessage("FRIENDLY_ADDED unit=%d slot=%d team=%d alive=%d used=%d",client,buddySlot[client],GetClientTeam(client),IsPlayerAlive(client),spent[client]);}
+public void ClaimBuddy(any userid){int client=GetClientOfUserId(userid);if(client==0||!IsClientInGame(client)||!IsFakeClient(client)||buddySlot[client]<1)return;if(FriendlyBots()+(GetClientTeam(client)==2?0:1)>SquadBuddyAllowance(friendlyTarget.IntValue,SquadHumans())){KickClient(client,"AI teammate yields a squad slot");return;}if(GetClientTeam(client)!=2)ChangeClientTeam(client,2);AiClientReset(client);LoadBuddyPositions(client);char key[32];PlayerIdentity(client,key,sizeof(key));int used;bool known=ledger.GetValue(key,used);if(known)spent[client]=used;if(!stageOn.BoolValue||!known||spent[client]<Budget()){if(!IsPlayerAlive(client))SDKCall(forceRespawn,client);seenSpawn[client]=IsPlayerAlive(client);if(seenSpawn[client]&&!recovering)ReturnToPosition(client);}AiBuddyQueueSupply(client);LogMessage("FRIENDLY_ADDED unit=%d slot=%d team=%d alive=%d used=%d",client,buddySlot[client],GetClientTeam(client),IsPlayerAlive(client),spent[client]);}
 public Action SetFriendly(int args){char value[16];GetCmdArg(1,value,sizeof(value));int count=StringToInt(value);if(args!=1||count<0||count>MAX_FRIENDLY_BOTS){PrintToServer("Usage: sm_tactical_set_friendly 0..2");return Plugin_Handled;}friendlyTarget.IntValue=count;SyncBuddies(true);PrintToServer("FRIENDLY target=%d actual=%d",friendlyTarget.IntValue,FriendlyBots());return Plugin_Handled;}
 public Action TestFixture(int args){for(int i=1;i<=MaxClients;i++)if(IsClientInGame(i)&&!IsFakeClient(i)){PrintToServer("Test fixture refused while humans are connected");return Plugin_Handled;}char value[8];GetCmdArg(1,value,sizeof(value));fixtureMode=StringToInt(value)!=0;
     #if defined LOCAL_LAN_TESTING
@@ -305,6 +311,7 @@ public int MainMenu(Menu menu,MenuAction action,int client,int selection){
     return 0;
 }
 void StartVote(int client,int delta){
+    if(delta>0&&FriendlyBots()>=SquadBuddyAllowance(MAX_FRIENDLY_BOTS,SquadHumans())){PrintToChat(client,"[小队] 真人与 AI 队友合计最多 4 人；当前没有空位。");return;}
     BeginSettingVote(client,0,friendlyTarget.IntValue+delta);
 }
 void OpenAiChoices(int client,bool difficulty){

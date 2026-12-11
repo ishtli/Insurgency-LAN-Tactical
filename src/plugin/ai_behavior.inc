@@ -123,7 +123,7 @@ public Action AiStatus(int client,int args){
 
 void AiClientReset(int client){aiNativeFocusUntil[client]=0.0;aiCombatUntil[client]=0.0;aiBuddyLastMode[client]=-1;AiTacticsReset(client);AiBuddyReset(client);AiPostureReset(client);}
 void AiMapReset(){AiPerceptionMapReset();aiGeometryPlanning=false;for(int i=0;i<sizeof(aiProjectileTeam);i++){aiProjectileTeam[i]=0;aiGrenadeOwner[i]=0;aiGrenadeRef[i]=INVALID_ENT_REFERENCE;aiGrenadeAt[i]=0.0;}for(int i=1;i<=MaxClients;i++)AiClientReset(i);}
-public void OnClientPostAdminCheck(int client){AiClientReset(client);}
+public void OnClientPostAdminCheck(int client){AiClientReset(client);JoinAuthorized(client);}
 public void OnEntityCreated(int entity,const char[] classname){AiEntityCreated(entity,classname);}
 bool AiEnemy(int client){return client>0&&client<=MaxClients&&IsClientInGame(client)&&IsFakeClient(client)&&GetClientTeam(client)==3;}
 bool AiBuddy(int client){return client>0&&client<=MaxClients&&IsClientInGame(client)&&IsFakeClient(client)&&GetClientTeam(client)==2&&buddySlot[client]>0;}

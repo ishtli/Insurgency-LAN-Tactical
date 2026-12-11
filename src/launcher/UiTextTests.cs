@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -22,12 +22,14 @@ public static class UiTextTests {
                 form.SwitchLanguage("en");
                 if(languageHint.Text!="语言：")throw new Exception("English UI must expose a Chinese language-selector hint");
                 if(ProfileStore.Encode(form.Snapshot())!=before||ProfileStore.Rules(form.Snapshot())!=rules)throw new Exception("Switching UI language changed gameplay settings");
-                for(int tab=0;tab<4;tab++)form.Render(Path.Combine(target,"english-"+tab+".png"),tab);
+                CheckHostTab(form);
+                form.ShowInTaskbar=false;form.Opacity=0;form.Show();Application.DoEvents();
+                for(int tab=0;tab<5;tab++)form.Render(Path.Combine(target,"english-"+tab+".png"),tab);
                 foreach(var control in Walk(form)){
                     if(control.Name=="uiLanguageHint")continue;
-                    if(control is Label||control is ButtonBase||control is GroupBox||control is TabPage||control is Form||control.Name=="roomInstructions"||control.Name=="replaySummary")inspect(control.Text);
+                    if(control is Label||control is ButtonBase||control is GroupBox||control is TabPage||control is Form||control.Name=="roomInstructions"||control.Name=="replaySummary"||control.Name=="serverDetails")inspect(control.Name=="serverPresetSummary"?control.Text.Replace(original.Name,"USER_PRESET"):control.Text);
                     var combo=control as ComboBox;
-                    if(combo!=null&&combo.Name!="savedPreset"&&combo.Name!="shareAddress"&&combo.Name!="uiLanguage"){inspect(combo.Text);foreach(var item in combo.Items)inspect(combo.GetItemText(item));}
+                    if(combo!=null&&combo.Name!="savedPreset"&&combo.Name!="gameplayPreset"&&combo.Name!="shareAddress"&&combo.Name!="uiLanguage"){inspect(combo.Text);foreach(var item in combo.Items)inspect(combo.GetItemText(item));}
                     var list=control as ListView;
                     if(list!=null){foreach(ColumnHeader column in list.Columns)inspect(column.Text);foreach(ListViewItem row in list.Items)foreach(ListViewItem.ListViewSubItem item in row.SubItems)inspect(item.Text);}
                 }
@@ -55,9 +57,17 @@ public static class UiTextTests {
             inspect(UiText.T("缺少本地服务端或插件文件：医疗包 · Lua Health Kit 原版"));
             if(UiText.T("TacticalRehearsal-Main")!="TacticalRehearsal-Main")throw new Exception("Stable preset identity was localized");
             if(untranslated.Count>0){File.WriteAllLines(Path.Combine(target,"untranslated-ui.txt"),untranslated.OrderBy(x=>x),new UTF8Encoding(false));throw new Exception("Untranslated English UI text; see untranslated-ui.txt ("+untranslated.Count+")");}
-            log.Add("PASS: all four English tabs, visible settings, dependency status, selectors and empty replay summary; switching both ways preserves exact preset JSON, user names and generated AI rules");
+            log.Add("PASS: all five English tabs, standalone-host controls, visible settings, dependency status, selectors and empty replay summary; switching both ways preserves exact preset JSON, user names and generated AI rules");
             log.Add("PASS: changing overall resets tactics; raising tactics preserves shooting; lower tactics cannot be selected; bilingual switching preserves an existing mixed-tier preset");
             log.Add("PASS: the language-selector hint uses English in the Chinese UI and Chinese in the English UI, without overlapping the selector");
         } finally { UiText.Select("zh-CN",false); }
+    }
+    private static void CheckHostTab(LanForm form){
+        var pages=Walk(form).OfType<TabPage>().ToArray();if(pages.Length!=5)throw new Exception("Standalone host page missing");
+        var start=Walk(form).OfType<Button>().Single(b=>b.Name=="startServerOnly");
+        var stop=Walk(form).OfType<Button>().Single(b=>b.Name=="stopServer");
+        var join=Walk(form).OfType<Button>().Single(b=>b.Name=="joinOwnedServer");
+        if(start.Parent!=pages[2]||stop.Parent!=pages[2]||join.Parent!=pages[2]||!start.Enabled||stop.Enabled||join.Enabled)throw new Exception("Standalone host controls are misplaced or unsafe while stopped");
+        if(start.Right>join.Left||join.Right>stop.Left)throw new Exception("Standalone host buttons overlap");
     }
 }

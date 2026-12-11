@@ -51,6 +51,10 @@ public static class AiEnhancements {
         b.AppendLine("sm_tactical_ai_preset "+p.Difficulty);b.AppendLine("sm_tactical_ai_tactics "+p.EffectiveTacticalDifficulty);b.AppendLine("ins_bot_difficulty "+Math.Min(p.Difficulty,3));
         b.AppendLine("sm_tactical_ai_original_theater \""+p.Theater().Theater+"\"");b.AppendLine("sm_tactical_ai_layer "+(TheaterEnabled(p)?"1":"0"));
         b.AppendLine("sm_tactical_ai_supply_base "+p.Value("armory35","botSupply"));b.AppendLine("sm_tactical_ai_supply_enhanced "+(p.Enabled("br1loadout")?p.Value("br1loadout","supply"):p.Value("armory35","botSupply")));b.AppendLine("sm_tactical_ai_supply_player "+p.Value("armory35","supply"));
+        string[] mix=p.Value("br1loadout","grenadeMix").Split(':');
+        b.AppendLine("sm_tactical_ai_flash_weight "+mix[0]);b.AppendLine("sm_tactical_ai_frag_weight "+mix[1]);
+        b.AppendLine("sm_tactical_enemy_bullet_damage "+(p.Number("br1loadout","bulletDamage")/100.0).ToString("0.##",CultureInfo.InvariantCulture));
+        b.AppendLine("sm_tactical_enemy_grenade_damage "+(p.Number("br1loadout","grenadeDamage")/100.0).ToString("0.##",CultureInfo.InvariantCulture));
         foreach(string key in new[]{"vision","hearing","communication","reaction","aim"})b.AppendLine("sm_tactical_ai_"+key+" "+p.Value("aiperception",key));
         b.AppendLine("sm_tactical_ai_fov_limit "+p.Value("aiperception","fov"));
         b.AppendLine("sm_tactical_tce "+(p.Enabled("tcebehavior")?"1":"0"));b.AppendLine("sm_tactical_ai_reload "+p.Value("tcebehavior","reload"));

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -13,7 +13,7 @@ public static class TacticalDifficultyTests {
             Check(baseline.EffectiveTacticalDifficulty==gun,"New profile does not follow overall");
             var legacy=baseline.Clone();legacy.Schema=14;
             var migrated=ProfileStore.Decode(new JavaScriptSerializer().Serialize(legacy));
-            Check(migrated.Schema==15&&!migrated.TacticalDifficulty.HasValue&&migrated.EffectiveTacticalDifficulty==gun,"Legacy preset did not retain its former coupled difficulty");
+            Check(migrated.Schema==16&&!migrated.TacticalDifficulty.HasValue&&migrated.EffectiveTacticalDifficulty==gun,"Legacy preset did not retain its former coupled difficulty");
             foreach(int tactics in AiEnhancements.TacticalChoices(gun)){
                 var selected=baseline.Clone();selected.TacticalDifficulty=tactics==gun?(int?)null:tactics;
                 var loaded=ProfileStore.Decode(ProfileStore.Encode(selected));string rules=ProfileStore.Rules(loaded);

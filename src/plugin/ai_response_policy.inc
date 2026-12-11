@@ -11,6 +11,15 @@ int AiBuddyTier(int enemy){if(enemy<4)return enemy;if(enemy<=6)return 4;return e
 // Original 0-3 has one native difficulty knob. Independent tactical execution
 // starts at 4; negative/default values follow the overall shooting tier.
 int AiResolveTactics(int overall,int tactical){if(tactical<4||tactical<overall)return overall;return tactical>10?10:tactical;}
+// One roll per enemy life/release, reused during planning. Repeated arc checks
+// cannot change the selected type. 0 = none, 1 = frag, 2 = flash.
+int AiEnemyGrenadeKind(bool frag,bool flash,float distance,float roll,int fragWeight,int flashWeight){
+    if(distance>1350.0)return 0;
+    frag=frag&&distance>=450.0;flash=flash&&distance>=260.0;
+    if(frag&&flash){int total=fragWeight+flashWeight;if(total<=0)return roll<0.5?1:2;return roll*float(total)<float(fragWeight)?1:2;}
+    if(frag)return 1;if(flash)return 2;return 0;
+}
+float AiDamageScale(bool enemySource,int victimTeam,bool bullet,bool frag,float bulletScale,float fragScale){if(!enemySource||victimTeam!=2)return 1.0;if(frag)return fragScale;if(bullet)return bulletScale;return 1.0;}
 float AiTacticsTier(int level){return level>=4?1.0:0.0;}
 float AiResponseScan(float tier){return 0.25-0.20*tier;}
 float AiResponseFuzzy(float tier){return 0.60-0.48*tier;}

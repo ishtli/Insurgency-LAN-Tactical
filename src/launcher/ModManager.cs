@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -48,7 +48,7 @@ public sealed class ModuleSpec {
         new ModuleSpec {Id="br1loadout",Name="BR.1 · 敌方战术配装",Version="读取工坊配装 · 本地适配",WorkshopId="1494536195",Source="https://steamcommunity.com/sharedfiles/filedetails/?id=1494536195",DefaultEnabled=true,
             Description="基于公开 35AB 的敌方配装层：补充霰弹枪兵、Spectre / Galil SAR / L1A1 等已有武器，并给突击角色配闪光和破片。安全阵营沿用原职业槽位，默认购买顺序优先投掷物与护甲。",
             Evidence="使用现有 35AB 素材；借鉴 BR.1 快速换弹、切枪及敌方配装。不引入其除颤器、护甲抗性或全局引信改动。切换配装需重新开局。",
-            Settings=new[]{SettingSpec.Number("supply","敌人配装点数",32,24,60,"加强档敌人补给，默认 32；友军出生后单独调整为玩家点数。"),SettingSpec.Number("grenades","每名敌人投掷物目标上限",4,1,6,"普通敌人优先闪光与破片，避免第三种投掷物挤占原生装备槽。实际数量受装备容量和点数约束。"),SettingSpec.Number("flashes","敌人闪光弹目标数量",2,1,3,"优先给非自爆兵配两枚闪光，再保留破片等装备；受总投掷物上限、装备容量和点数约束。"),SettingSpec.Toggle("quickReload","敌人快速换弹配件",true,"复用 35AB 已有快速换弹升级。"),SettingSpec.Toggle("sling","敌人战术枪带",true,"复用 35AB 已有切枪升级。")}},
+            Settings=new[]{SettingSpec.Number("supply","敌人配装点数",32,24,60,"加强档敌人补给，默认 32；友军出生后单独调整为玩家点数。"),SettingSpec.Number("grenades","每名敌人投掷物目标上限",4,1,6,"普通敌人携带闪光与破片，避免第三种投掷物挤占原生装备槽。实际数量受装备容量和点数约束。"),SettingSpec.Number("flashes","敌人闪光弹目标数量",2,1,3,"给非自爆兵配两枚闪光，再保留破片等装备；受总投掷物上限、装备容量和点数约束。"),SettingSpec.Toggle("quickReload","敌人快速换弹配件",true,"复用 35AB 已有快速换弹升级。"),SettingSpec.Toggle("sling","敌人战术枪带",true,"复用 35AB 已有切枪升级。"),SettingSpec.Choice("grenadeMix","敌方闪光弹 : 手雷使用比例","3:4",new[]{"1:1","3:4","4:3","1:2","2:1"},new[]{"1 : 1 · 各半","3 : 4 · 默认，手雷略多","4 : 3 · 闪光略多","1 : 2 · 手雷更多","2 : 1 · 闪光更多"},"顺序为闪光弹 : 手雷。默认约 43% 闪光、57% 手雷；两种均有弹药且可安全投掷时按比例选择。否则回退可用种类，保留避伤、弹道与出手频率；友军不变。"),SettingSpec.Number("bulletDamage","敌方子弹伤害（%）",100,0,100,"100% 为原伤害，50% 为一半。只调整敌方 Bot 对玩家及友军的子弹伤害；不改变枪法、反应或射速。"),SettingSpec.Number("grenadeDamage","敌方手雷伤害（%）",50,0,100,"默认 50%；0% 无伤害，最高 100%。只调整敌方 M67 / F1 破片雷对玩家及友军的爆炸伤害；不影响闪光效果、火箭、自爆兵或任务目标。")}},
         new ModuleSpec {Id="tcebehavior",Name="TCE · 接敌与战斗行为",Version="读取工坊行为定义 · 本地适配",WorkshopId="2752265980",Source="https://steamcommunity.com/sharedfiles/filedetails/?id=2752265980",DefaultEnabled=true,ServerPlugin=true,
             Description="复用 TCE 的武器分类思路，让敌方冲锋枪更倾向近距接敌、精确射手使用狙击武器行为；调整换弹、寻找掩体和投掷节奏；加入本项目的暴露情报共享、投掷支援、分段侧移、阵亡通报和局部侧路规划。",
             Evidence="已读取 TCE 的 theater 和 playlist；仅迁移与当前 35AB 匹配的思路，不加载 TCE 整套玩家职业、武器或护甲。新增切角、阵亡学习和局部绕行为本项目源码；分类效果及实战配合仍需本机体验验证。",
@@ -122,7 +122,7 @@ public sealed class SessionProfile {
     public bool RequiresPlugin(string id){return Enabled(id)&&ModuleSpec.Find(id).ServerPlugin&&(id!="feedback"||Toggle("feedback","killText")||Toggle("feedback","killSound"));}
     public bool NeedsServer {get{return Modules.Any(m=>RequiresPlugin(m.Id));}}
     public static SessionProfile Create(string name,bool assisted) {
-        var p=new SessionProfile {Schema=15,Name=name,Map="ministry_coop",Enemies=15,Difficulty=assisted?6:1,FriendlyBots=0,MaxRounds=10,FriendlyFire=true};
+        var p=new SessionProfile {Schema=16,Name=name,Map="ministry_coop",Enemies=15,Difficulty=assisted?6:1,FriendlyBots=0,MaxRounds=10,FriendlyFire=true};
         foreach(var spec in ModuleSpec.All){var state=new ModuleState {Id=spec.Id,Enabled=spec.DefaultEnabled&&(!spec.ServerPlugin||assisted)&&(!AiEnhancements.Ids.Contains(spec.Id)||assisted)};foreach(var s in spec.Settings)state.Options[s.Key]=s.Default;p.Modules.Add(state);}
         if(!assisted){p.Module("feedback").Enabled=true;p.Module("feedback").Options["killText"]="0";p.Module("feedback").Options["killSound"]="0";}
         return p;
@@ -138,7 +138,7 @@ public sealed class SessionProfile {
     }
     public SessionProfile Clone(){return ProfileStore.Decode(ProfileStore.Encode(this));}
     public void Validate() {
-        if(Schema!=15)throw new InvalidDataException("不支持的预设版本。");
+        if(Schema!=16)throw new InvalidDataException("不支持的预设版本。");
         if(String.IsNullOrWhiteSpace(Name)||Name.Length>60||Name.Any(Char.IsControl))throw new InvalidDataException("预设名称必须为 1–60 个字符。");
         if(!LocalContent.SafeToken(Map))throw new InvalidDataException("地图名称无效。");
         if(Enemies<1||Enemies>40||Difficulty<0||Difficulty>10||FriendlyBots<0||FriendlyBots>MaxFriendlyBots||MaxRounds<1||MaxRounds>100)throw new InvalidDataException("预设中的人数、难度或轮数超出范围。");
@@ -163,7 +163,8 @@ public sealed class SessionProfile {
 public static class ProfileStore {
     private static JavaScriptSerializer Json(){return new JavaScriptSerializer {MaxJsonLength=131072,RecursionLimit=20};}
     public static string Encode(SessionProfile p){p.Validate();return Json().Serialize(p);}
-    public static SessionProfile Decode(string text){if(text==null||text.Length>131072)throw new InvalidDataException("预设文件过大。");var p=Json().Deserialize<SessionProfile>(text);if(p==null)throw new InvalidDataException("空预设。");Migrate(p);MigrateAi(p);MigrateUnified(p);MigrateTactics(p);MigrateSquad(p);MigrateIntel(p);MigrateElite(p);MigrateDefense(p);MigrateTeamwork(p);MigrateReplay(p);MigrateFriendlyLimit(p);MigrateDifficultySplit(p);p.Validate();return p;}
+    public static SessionProfile Decode(string text){if(text==null||text.Length>131072)throw new InvalidDataException("预设文件过大。");var p=Json().Deserialize<SessionProfile>(text);if(p==null)throw new InvalidDataException("空预设。");Migrate(p);MigrateAi(p);MigrateUnified(p);MigrateTactics(p);MigrateSquad(p);MigrateIntel(p);MigrateElite(p);MigrateDefense(p);MigrateTeamwork(p);MigrateReplay(p);MigrateFriendlyLimit(p);MigrateDifficultySplit(p);MigrateCombatOptions(p);p.Validate();return p;}
+    private static void MigrateCombatOptions(SessionProfile p){if(p.Schema!=15)return;var state=p.Module("br1loadout");foreach(var s in ModuleSpec.Find("br1loadout").Settings.Where(s=>s.Key=="grenadeMix"||s.Key=="bulletDamage"||s.Key=="grenadeDamage"))if(!state.Options.ContainsKey(s.Key))state.Options[s.Key]=s.Default;p.Schema=16;}
     private static void MigrateDifficultySplit(SessionProfile p){if(p.Schema!=14)return;p.TacticalDifficulty=null;p.Schema=15;}
     private static void MigrateFriendlyLimit(SessionProfile p){if(p.Schema!=13)return;if(p.FriendlyBots==3)p.FriendlyBots=SessionProfile.MaxFriendlyBots;p.Schema=14;}
     private static void MigrateReplay(SessionProfile p){
