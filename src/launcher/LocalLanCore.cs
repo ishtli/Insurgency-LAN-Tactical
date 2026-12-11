@@ -137,7 +137,7 @@ public sealed class ModSpec {
     public string Url { get { return "https://steamcommunity.com/sharedfiles/filedetails/?id=" + Id; } }
     public static List<ModSpec> Create() {
         return new List<ModSpec> {
-            new ModSpec { Name="35 Angry Bots · 工坊公开版 [859127166]", Theater="theater_35angrybots8p_modern_default", Id="859127166", Requirements=new[]{"859127166"}, Description="AgentDelta 的 The Armory: Expanded - 35 Angry Bots Version；本工具采用现代武器基础玩法。医护复活和自爆兵需要服务器插件；原生 AI、人数、地图和重开投票由游戏提供。" },
+            new ModSpec { Name="35 Angry Bots · 工坊公开版 [859127166]", Theater="theater_35angrybots8p_modern_default", Id="859127166", Requirements=new[]{"859127166"}, Description="AgentDelta 的 The Armory: Expanded - 35 Angry Bots Version；本工具采用现代武器基础玩法。自爆兵需要服务器插件；原生 AI、人数、地图和重开投票由游戏提供。" },
             new ModSpec { Name="原版 Checkpoint · 轻量基线", Theater="", Id="", Requirements=new string[0], Description="无需额外玩法模组。适合先检查局域网联通，或练习掩体、压制与交叉掩护。已订阅的外观模组仍可能影响画面。" },
         };
     }
@@ -221,7 +221,7 @@ public static class ClientUi {
 
 public static class LanSession {
     private const string Marker = "InsurgencyLocalLan-v1";
-    public static readonly string[] ManagedFiles = { "owner.txt", "mounts.txt", "codex_checkpoint_mapcycle.txt", "codex_subscribed_file_ids.txt", @"cfg\codex_lan_rules.cfg", @"cfg\codex_lan_boot.cfg", @"cfg\server_checkpoint.cfg", @"cfg\codex_ai_sources.cfg", @"cfg\codex_live_ai.cfg", @"sound\sound.cache", @"scripts\hudlayout.res", @"scripts\theaters\codex_ai.theater", @"scripts\theaters\codex_ai_checkpoint.theater", @"scripts\theaters\codex_ai_coop_shared.theater", @"resource\clientscheme.res", @"resource\gameui_english.txt", @"resource\gameui_schinese.txt", @"resource\gameui_tchinese.txt" };
+    public static readonly string[] ManagedFiles = { "owner.txt", "mounts.txt", "codex_checkpoint_mapcycle.txt", "codex_subscribed_file_ids.txt", @"cfg\codex_lan_rules.cfg", @"cfg\codex_lan_boot.cfg", @"cfg\server_checkpoint.cfg", @"cfg\codex_ai_sources.cfg", @"cfg\codex_live_ai.cfg", @"sound\sound.cache", @"scripts\hudlayout.res", @"scripts\theaters\codex_ai.theater", @"scripts\theaters\codex_ai_checkpoint.theater", @"scripts\theaters\codex_ai_coop_shared.theater", @"scripts\theaters\codex_native.theater", @"scripts\theaters\codex_native_checkpoint.theater", @"scripts\theaters\codex_native_coop_shared.theater", @"resource\clientscheme.res", @"resource\gameui_english.txt", @"resource\gameui_schinese.txt", @"resource\gameui_tchinese.txt" };
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
     private static extern bool CreateHardLink(string newFile,string existingFile,IntPtr reserved);
     public static bool GameRunning() { return Process.GetProcessesByName("insurgency").Length > 0 || Process.GetProcessesByName("insurgency_x64").Length > 0; }

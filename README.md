@@ -58,15 +58,14 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 
 友军逐 Bot 射击档位随敌方变化：敌 4/5/6 → 友 4，敌 7/8/9/10 → 友 5/6/7/8。友军行为仍以跟随、掩护和保守反清为先；原生 AI cvar 仍是全局设置，映射针对本插件的逐 Bot 控制。友军购买计划先按 25 点预算裁剪，再由原生系统购买，出生后校准个人补给计数；敌方加强配装默认 32 点，设置页只保留这一处敌方点数入口。隔离测试实际读到友军 2 闪光 + 2 破片、总点数 25；敌军数量随原生职业和携行具变化，不承诺所有职业携弹一致。真人仍可手动改装。隔离测试的范围及未完成的真人听感、复杂交战验证见本版验证记录。投掷提醒使用本体 Security 语音，无需额外音效订阅。
 
-“玩法设置 / 依赖状态”左侧显示来源与安装状态，点击打开原作者页面；右侧按功能连续滚动。四项工坊与医疗包、自爆兵固定启用，AI 内部调参不向玩家开放。加载旧预设时会统一必需依赖和隐藏参数，保留公开的玩法设置。
+“玩法设置 / 依赖状态”左侧显示来源与安装状态，点击打开原作者页面；右侧按功能连续滚动。四项工坊与自爆兵固定启用，AI 内部调参不向玩家开放。加载旧预设时会统一必需依赖和隐藏参数，保留公开的玩法设置。1.0.7 重发版已移除医疗包及其外部插件依赖。
 
 ### 下载与第一次安装
 
 1. 从 [Releases](https://github.com/ishtli/Insurgency-LAN-Tactical/releases) 下载 **Windows 发布 ZIP**，完整解压。不要只取出 EXE，也不要把 GitHub 的 `Source code.zip` 当成成品。
 2. 安装正版游戏与 Steam，订阅下表的工坊内容，等待下载完成。
 3. 新机器双击 `SetupServer.cmd`，确认后安装本地专用服务器及官方 Metamod / SourceMod。首次会从 Valve 下载数 GB 的服务端文件，需要网络和可用磁盘空间。安装器校验下载档案的 SHA-256，不启动游戏，不安装医疗包，不更改防病毒或防火墙设置。
-4. 按下文安装兼容的外部医疗包插件；本版将其列为必需依赖，首次安装器不代为取得它。
-5. 运行 `InsurgencyLAN.exe`，点“刷新下载”，确认依赖齐备，加载 `TacticalRehearsal-Main`，选择 Checkpoint 地图，再点“开始本地游戏 / 开局域网房”。日常开局不需要游戏控制台。
+4. 运行 `InsurgencyLAN.exe`，点“刷新下载”，确认依赖齐备，加载 `TacticalRehearsal-Main`，选择 Checkpoint 地图，再点“开始本地游戏 / 开局域网房”。日常开局不需要游戏控制台。
 
 已有服务端可按 [安装说明](docs/INSTALL.md) 指向现有目录，不必重复下载。第一次装服不等于已完成一次游戏验证：SDK、Steam 或游戏更新可能需要调整运行时与 gamedata。
 
@@ -79,11 +78,10 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 | 内容 | 来源 | 用途 |
 | --- | --- | --- |
 | SuicideBomber | [rrrfffrrr / vulpes33](https://github.com/vulpes33/Insurgency-server-plugins) | 固定启用的自爆兵，MIT 来源，包含源码与编译插件 |
-| Lua Health Kit 1.6 | [D.Freddo，上游镜像](https://github.com/thecannons/Insurgency-dy-sourcemod/blob/594f5d321010da16cc0ad78478921af4d80cfa80/scripting/c_lua_healing_script.sp) | 必需外部医疗包，须自行取得兼容插件 |
 
 地图、SteamCMD、Metamod 和 SourceMod 运行时也不随本项目发布包重分发。
 
-**医疗包说明：** 本版固定启用原作者医疗行为。由于上述镜像未提供可确认的独立许可声明，公开包没有包含 Lua Health Kit 的源码或二进制；新安装必须自行取得兼容的 `healthkit.smx`。已有兼容安装会保留。没有自制右键瞬间回血逻辑，没有除颤器。来源、安装位置和版本见 [依赖说明](docs/DEPENDENCIES.md)。
+**1.0.7 重发版：医疗包已移除。** 不再要求安装 Lua Health Kit，安装器也不再因它缺失报告未准备好。原版与增强档位均使用无医护的装备列表，移除医疗包和除颤器选项，同时保留自爆兵。升级会迁移旧预设，并在本启动器房间卸载旧 `healthkit` 插件；不会删除用户原有插件文件或修改工坊文件。已经下载好的服务端可直接继续使用。详见 [依赖说明](docs/DEPENDENCIES.md)。
 
 ### 复活设置与局域网
 
@@ -175,16 +173,15 @@ The settings tab shows required dependency status/source links on the left and f
 1. Download the **Windows release ZIP** from [Releases](https://github.com/ishtli/Insurgency-LAN-Tactical/releases) and extract the entire folder. GitHub's source ZIP is not a ready-to-run build.
 2. Install the original game and subscribe to the four Workshop items linked above.
 3. On a fresh machine, run `SetupServer.cmd`. After confirmation it downloads several GB of Valve server files and official Metamod/SourceMod archives, verifying their pinned SHA-256 hashes. It does not start a room or change antivirus/firewall settings.
-4. Install the compatible external medical plugin described below; setup does not fetch it.
-5. Open `InsurgencyLAN.exe`, refresh downloads, confirm dependencies, choose a Checkpoint map and start a local room. Routine play requires no game-console commands.
+4. Open `InsurgencyLAN.exe`, refresh downloads, confirm dependencies, choose a Checkpoint map and start a local room. Routine play requires no game-console commands.
 
 See [INSTALL.md](docs/INSTALL.md) for an existing server or custom path. Select **English** at the top right to switch the launcher immediately; the preference is stored separately from gameplay profiles. Pages, settings, messages and newly generated review summaries are localized. In-game HUD/chat strings are not fully translated by this release. Display settings remain untouched.
 
-### Dependencies and medical support
+### Dependencies
 
 Server runtime archives are not redistributed. SuicideBomber is included with its MIT source and notice.
 
-**Lua Health Kit is a mandatory external dependency in this version.** The cited mirror has no independently confirmed redistribution license, so neither its code nor binary is bundled. A fresh installation must obtain a compatible `healthkit.smx` separately. Existing compatible installations are preserved. No custom instant right-click heal or defibrillator is included.
+**The 1.0.7 reissue removes medical kits and the Lua Health Kit requirement.** Both native and enhanced difficulty theaters omit medical roles, kits and defibrillators while retaining suicide bombers. Old profiles migrate automatically. Launcher rooms unload the retired `healthkit` plugin without deleting the owner's file or changing Workshop files. Existing server downloads can be reused.
 
 ### Profiles, networking and logs
 

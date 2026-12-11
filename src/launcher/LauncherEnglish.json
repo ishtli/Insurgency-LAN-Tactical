@@ -50,7 +50,7 @@
   "点击依赖打开工坊 / 来源页面。\r\n安装状态会随“刷新下载”更新。": "Click a dependency to open its source.\r\nUse Refresh downloads to update status.",
   "依赖": "Dependency",
   "状态": "Status",
-  "依赖固定启用，缺少文件会提示补齐。\r\n医疗包使用原作者投掷治疗行为。\r\n不会切换右侧设置，也不会改 Steam 订阅。": "Required dependencies stay enabled.\r\nHealth kits use the original thrown healing area.\r\nSteam manages your subscriptions.",
+  "依赖固定启用，缺少文件会提示补齐。\r\n医疗包已移除，不再要求额外医疗插件。\r\n不会切换右侧设置，也不会改 Steam 订阅。": "Required dependencies stay enabled.\r\nMedical kits are removed; no extra healing plugin is needed.\r\nSteam manages your subscriptions.",
   "敌方装备": "Enemy equipment",
   "爆破目标": "Demolition objectives",
   "复活与失败重试": "Respawns & failed attempts",
@@ -495,5 +495,7 @@
   "CCSG 实际加入时显示 25 点；玩家与友军 Bot 按这个数值配给。": "Default 25 supply points. Players and friendly bots share this budget.",
   "另一个启动器正在准备服务器，请稍候。": "Another launcher is preparing a server. Please wait.",
   "点击“生成复盘摘要”。受击完整记录，AI 出枪轮流采样；仍在写入的文件可读取当前已完成部分。": "Choose Generate summary. All damage is recorded; AI shots are sampled in rotation. Completed records can be read while the log is still being written.",
-  "真人 {0}/4 · 队友 {1} · 存活敌方 {2}": "Humans {0}/4 · Friends {1} · Enemies alive {2}"
+  "真人 {0}/4 · 队友 {1} · 存活敌方 {2}": "Humans {0}/4 · Friends {1} · Enemies alive {2}",
+  "自爆兵需要启用 35AB。": "Suicide bombers require 35AB.",
+  "35AB 缺少自爆兵模板。": "35AB is missing the suicide bomber template."
 }

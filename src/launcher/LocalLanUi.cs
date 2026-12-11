@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -168,7 +168,7 @@ public sealed partial class LanForm : Form {
         foreach(var spec in ModuleSpec.All.Where(s=>PlayerOptions.Mandatory(s.Id))){var row=new ListViewItem(spec.Name){Tag=spec.Id};row.SubItems.Add("");moduleList.Items.Add(row);}
         moduleList.MouseClick+=(s,e)=>{var row=moduleList.GetItemAt(e.X,e.Y);if(row!=null)OpenUrl(ModuleSpec.Find((string)row.Tag).Source);};
         moduleList.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Enter&&moduleList.SelectedItems.Count==1)OpenUrl(ModuleSpec.Find((string)moduleList.SelectedItems[0].Tag).Source);};
-        L(p,"依赖固定启用，缺少文件会提示补齐。\r\n医疗包使用原作者投掷治疗行为。\r\n不会切换右侧设置，也不会改 Steam 订阅。",18,544,324,66).ForeColor=Muted;
+        L(p,"依赖固定启用，缺少文件会提示补齐。\r\n医疗包已移除，不再要求额外医疗插件。\r\n不会切换右侧设置，也不会改 Steam 订阅。",18,544,324,66).ForeColor=Muted;
         optionPanel=new Panel{Left=360,Top=128,Width=564,Height=479,AutoScroll=true,Name="playerOptions"};p.Controls.Add(optionPanel);
         var stack=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,ColumnCount=1,Padding=new Padding(0,0,8,8),Name="playerSettingsTable"};stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));optionPanel.Controls.Add(stack);
         string[][] groups={new[]{"armory35","我方装备"},new[]{"br1loadout","敌方装备、投掷物与伤害"},new[]{"objectives","爆破目标"},new[]{"stage","复活与失败重试"},new[]{"hud","屏幕信息"},new[]{"feedback","击杀反馈"},new[]{"botvote","房间投票"},new[]{"replay","游玩日志"}};

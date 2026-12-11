@@ -2,6 +2,7 @@
 
 ## 1.0.7 / v1.0.7
 
+- 同版本重发：移除医疗包、医护职业、除颤器及 Lua Health Kit 必需依赖，保留自爆兵。旧预设自动迁移；安装器不再因缺少医疗插件提示未准备好，已安装服务端可继续使用。
 - 新增“仅开服 / 服务器状态”：独立运行、采样状态、托盘监控、停止与稍后加入；本机客户端退出不再影响独立房间。
 - 首页开局预设与第二页玩法配置分别保存、加载和导入；第二页内置只读 `Default`，通过新建副本自定义。
 - 开放我方装备点数及敌方子弹／破片雷伤害百分比；伤害范围 0–100，默认子弹 100%、手雷 50%。
@@ -10,7 +11,7 @@
 - 保留原有发布开局预设、枪法／战术难度和显示设置。**友军 AI 尚未完成。**
 - [更新说明](docs/RELEASE_NOTES_1.0.7.md) · [验证记录](docs/VALIDATION_1.0.7.md)
 
-English: add independent server hosting/status/tray controls; separate opening and gameplay profiles with immutable Default; expose friendly supply, bounded enemy bullet/frag percentages (100/50 default) and flash:frag weights (3:4 default). Deploy new humans after loadout confirmation with the highest human remaining quota, preserve reconnect quotas and cap humans plus friendly Bots at four. Preserve friendly throwing behavior and display settings. **Friendly AI remains unfinished.**
+English: the same-version reissue removes medical kits, medic roles and the Lua Health Kit dependency while preserving bombers and migrating profiles. Add independent server hosting/status/tray controls; separate opening and gameplay profiles with immutable Default; expose friendly supply, bounded enemy bullet/frag percentages (100/50 default) and flash:frag weights (3:4 default). Deploy new humans after loadout confirmation with the highest human remaining quota, preserve reconnect quotas and cap humans plus friendly Bots at four. Preserve friendly throwing behavior and display settings. **Friendly AI remains unfinished.**
 
 ## 1.0.6 / v1.0.6
 

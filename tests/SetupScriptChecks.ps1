@@ -57,11 +57,11 @@ foreach($file in $files){$path=Join-Path $server $file;[IO.Directory]::CreateDir
 $before=@(Get-ChildItem -LiteralPath $server -Recurse -File|Sort-Object FullName|ForEach-Object {$_.FullName+' '+(Get-FileHash -LiteralPath $_.FullName).Hash}) -join "`n"
 $validation=Run-Cmd 'readonly-validation' '-ValidateOnly' "`r`n"
 Check ($validation.Exit -eq 0 -and $validation.Output.Contains('read-only; gameplay not tested')) 'Read-only file-layout validation failed'
-Check ($validation.Output.Contains('Lua Health Kit is not installed')) 'Missing mandatory medical plugin was not reported'
+Check (-not $validation.Output.Contains('Lua Health Kit') -and -not $validation.Output.Contains('NOT READY TO PLAY')) 'Removed medical dependency still blocks setup validation'
 $after=@(Get-ChildItem -LiteralPath $server -Recurse -File|Sort-Object FullName|ForEach-Object {$_.FullName+' '+(Get-FileHash -LiteralPath $_.FullName).Hash}) -join "`n"
 Check ($before -ceq $after) 'ValidateOnly mutated server files'
 Check ([IO.File]::ReadAllText((Join-Path $bundle 'server-path.txt')) -ceq 'existing server') 'ValidateOnly changed the selected server path'
-$results.Add('PASS: relative server-path selection, read-only file/hash preservation, explicit missing-healthkit warning')
+$results.Add('PASS: relative server-path selection, read-only file/hash preservation, no retired medical dependency warning')
 
 $dhooks=Join-Path $server 'insurgency\addons\sourcemod\extensions\dhooks.ext.dll'
 Move-Item -LiteralPath $dhooks -Destination ($dhooks+'.held')
@@ -70,10 +70,10 @@ Check ($partial.Exit -ne 0 -and $partial.Output.Contains('dhooks.ext.dll')) 'Par
 $results.Add('PASS: a SourceMod directory alone is insufficient; missing DHooks is rejected')
 
 $install=Run-Cmd 'offline-deploy' '-SkipServerDownload' "y`r`n"
-Check ($install.Exit -eq 0 -and $install.Output.Contains('NOT READY TO PLAY')) ("Offline runtime deployment failed or falsely claimed gameplay readiness (exit $($install.Exit))`r`n"+$install.Output)
+Check ($install.Exit -eq 0 -and $install.Output.Contains('Server runtime setup complete:') -and -not $install.Output.Contains('NOT READY TO PLAY') -and -not $install.Output.Contains('healthkit')) ("Offline runtime deployment failed or requires the retired medical dependency (exit $($install.Exit))`r`n"+$install.Output)
 Check ([IO.File]::ReadAllText((Join-Path $bundle 'server-path.txt')) -ceq $server) 'Installer changed to another server folder'
 Check ((Get-FileHash -LiteralPath $plugin).Hash -eq (Get-FileHash -LiteralPath (Join-Path $server 'insurgency\addons\sourcemod\plugins\tactical_assist.smx')).Hash) 'Project plugin was not copied intact'
 Check ([IO.File]::ReadAllText((Join-Path $server 'insurgency\mapcycle_checkpoint.txt')).Trim() -eq 'contact_coop checkpoint') 'Checkpoint-only map cycle was not generated'
-$results.Add('PASS: offline deployment uses the selected folder, preserves plugin bytes, creates Checkpoint-only map cycle and reports the remaining medical dependency')
+$results.Add('PASS: offline deployment uses the selected folder, preserves plugin bytes and creates Checkpoint-only maps without requiring a medical plugin')
 [IO.File]::WriteAllLines((Join-Path $OutputDirectory 'installer.txt'),$results,[Text.UTF8Encoding]::new($false))
 $results|Write-Output

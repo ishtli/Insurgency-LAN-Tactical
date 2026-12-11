@@ -11,11 +11,10 @@
 | SteamCMD | [Valve 官方下载](https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip) | 安装时从官方获取，校验快照哈希；服务端 App 237410 单独下载 |
 | ForceRespawn gamedata | [jaredballou/insurgency-sourcemod](https://github.com/jaredballou/insurgency-sourcemod/tree/cbbe414fba67ab9193be416e3e54ad7df9ab2083/gamedata) | `gamedata/insurgency.games.txt` 来自既有兼容版本，保留 [上游声明](../LICENSES/insurgency-gamedata-notice.txt) 与 [SourceMod 例外说明](../LICENSES/SourceMod-exception.txt) |
 | SuicideBomber 1.0.4 | rrrfffrrr / Chan-yeong Kang，[上游](https://github.com/vulpes33/Insurgency-server-plugins/tree/b75c055eb8c87f609f4f88ec32a96daab99bd226) | `vendor/suicide-bomber` 中保留原实现，仅增加来源注释；构建插件，附 [MIT 许可](../LICENSES/SuicideBomber-MIT.txt) |
-| Lua Health Kit 1.6 | D.Freddo，[thecannons 镜像](https://github.com/thecannons/Insurgency-dy-sourcemod/tree/594f5d321010da16cc0ad78478921af4d80cfa80) | 必需外部依赖。未确认单独再分发许可，源码 / SMX 均不纳入公开仓库或发布 ZIP |
 
 工坊四个来源见主 README。35AB、Realistic bots、BR.1 和 TCE 的 VPK、地图、材质、模型、音频、原始 CFG / theater 不提交到本仓库。使用者通过 Steam 订阅，本地适配器只读取所需定义生成临时适配层。
 
-本版固定启用原作者医疗包：自行取得与本体、35AB 和当前 SourceMod 兼容的 `healthkit.smx`，放到服务端 `insurgency/addons/sourcemod/plugins/`，刷新依赖状态。启动器检查插件名 `Lua Health Kit`，不会使用旧的自制同名医疗实现替代。首次安装脚本不下载此插件，已有兼容插件会保留。原镜像可能需要兼容修正；旧源码能被新编译器编译不等于可在游戏中正常使用。
+1.0.7 重发版移除医疗包及 Lua Health Kit 依赖：不再下载、要求或加载医疗插件，也不包含其源码或二进制。原版 0–3 档及增强档位从 35AB 非医护剧本生成装备列表，只单独保留自爆兵模板及敌方编组；不提供医护职业、医疗包或除颤器。旧预设自动删除医疗模块设置；房间配置卸载既有 `healthkit` 插件，但不删除用户原文件。工坊订阅文件保持只读。
 
 仓库不含 SourceMod / Metamod / SteamCMD / 游戏的完整运行时，不声称独立权利覆盖外部作品。贡献代码应具有可公开再分发的来源；不要提交来源不明的服务器缓存包。
 
@@ -29,6 +28,6 @@ SourceMod `1.11.0-git6970`, Metamod `1.12.0-git1231` and a Valve SteamCMD snapsh
 
 The vendored SuicideBomber 1.0.4 source retains upstream author **rrrfffrrr**, copyright **2020 Chan-yeong Kang**, and the MIT notice. Only provenance comments are added. Gamedata retains the upstream SourceMod licensing notice and linking-exception information.
 
-Lua Health Kit is required and always enabled in this launcher version. The cited mirror does not provide an independently confirmed redistribution license, so its source and binary are excluded. Obtain a compatible `healthkit.smx` separately and install it in the server's `insurgency/addons/sourcemod/plugins/`; it must expose the name `Lua Health Kit`. The first-run setup script does not fetch it. Existing compatible installations are preserved.
+The 1.0.7 reissue removes medical kits and the Lua Health Kit dependency. Native 0–3 and enhanced tiers derive from non-medical 35AB theaters, adding only the bomber template and enemy roster from the bomber variant. No medic role, kit or defibrillator is selectable. Legacy profiles drop medical settings, and launcher rooms unload an existing `healthkit` plugin without deleting its file. Workshop files remain read-only; no medical source or binary is bundled or downloaded.
 
 Workshop assets, raw configurations/theaters, maps and game files are not redistributed. Subscribe through Steam. Do not contribute private server cache bundles or code without a redistributable provenance.

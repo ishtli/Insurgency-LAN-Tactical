@@ -15,13 +15,13 @@ public static class ManagedServer {
     public static string HostAddress {get;private set;}
     private static string secret;
     public static string Proof(string id){return Path.Combine(Root,"launcher-verification",id+".verified");}
-    public static bool Installed(string id){string plugin=id=="healthkit"?"healthkit.smx":id=="bomber"?"SuicideBomber.smx":"tactical_assist.smx";return File.Exists(Path.Combine(Root,"srcds.exe"))&&File.Exists(Path.Combine(Root,@"insurgency\addons\sourcemod\plugins",plugin));}
-    public static bool Ready(string id){try{string plugin=id=="healthkit"?"healthkit.smx":id=="bomber"?"SuicideBomber.smx":"tactical_assist.smx";string path=Path.Combine(Root,@"insurgency\addons\sourcemod\plugins",plugin);if(!File.Exists(Path.Combine(Root,"srcds.exe"))||!File.Exists(Proof(id))||!File.Exists(path))return false;using(var sha=System.Security.Cryptography.SHA256.Create()){string hash=BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-","");return File.ReadAllText(Proof(id)).Trim()==hash;}}catch{return false;}}
+    public static bool Installed(string id){string plugin=id=="bomber"?"SuicideBomber.smx":"tactical_assist.smx";return File.Exists(Path.Combine(Root,"srcds.exe"))&&File.Exists(Path.Combine(Root,@"insurgency\addons\sourcemod\plugins",plugin));}
+    public static bool Ready(string id){try{string plugin=id=="bomber"?"SuicideBomber.smx":"tactical_assist.smx";string path=Path.Combine(Root,@"insurgency\addons\sourcemod\plugins",plugin);if(!File.Exists(Path.Combine(Root,"srcds.exe"))||!File.Exists(Proof(id))||!File.Exists(path))return false;using(var sha=System.Security.Cryptography.SHA256.Create()){string hash=BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-","");return File.ReadAllText(Proof(id)).Trim()==hash;}}catch{return false;}}
     public static bool ProfileVerified(SessionProfile p){return p.Modules.Where(m=>p.RequiresPlugin(m.Id)).All(m=>Ready(m.Id))&&(!p.Enabled("stage")||Ready("stage-"+p.Map));}
     public static bool ProfileReady(SessionProfile p){return ProfileReady(p,Installed);}
     public static bool ProfileReady(SessionProfile p,Func<string,bool> installed){return p.Modules.Where(m=>p.RequiresPlugin(m.Id)).All(m=>installed(m.Id));}
     public static string ReadinessMessage(SessionProfile p){var missing=p.Modules.Where(m=>p.RequiresPlugin(m.Id)&&!Installed(m.Id)).Select(m=>ModuleSpec.Find(m.Id).Name).ToList();return "缺少本地服务端或插件文件："+String.Join("、",missing);}
-    public static bool NeedsTacticalCore(SessionProfile p){return p.Modules.Any(m=>p.RequiresPlugin(m.Id)&&m.Id!="healthkit"&&m.Id!="bomber");}
+    public static bool NeedsTacticalCore(SessionProfile p){return p.Modules.Any(m=>p.RequiresPlugin(m.Id)&&m.Id!="bomber");}
     public static string BundleIssue(SessionProfile p,string bundleRoot){
         if(!NeedsTacticalCore(p))return null;string path=Path.Combine(Path.GetFullPath(bundleRoot),@"server-plugins\tactical_assist.smx");
         if(!File.Exists(path)||new FileInfo(path).Length<64)return "启动器缺少配套生产插件。请完整解压启动器压缩包，并保留同目录的 server-plugins 文件夹；不要只运行单独的 exe。";
@@ -67,7 +67,7 @@ public static class ManagedServer {
     // production plugin atomically before the next server process is created.
     internal static void SyncTacticalPlugin(string serverRoot,string bundleRoot){RuntimeBundle.Sync(serverRoot,bundleRoot);}
     public static void AssertPluginsLoaded(SessionProfile p,string listing){
-        var required=new List<string>();if(p.Enabled("healthkit"))required.Add("Lua Health Kit");if(p.Enabled("bomber"))required.Add("SuicideBomber");if(p.RequiresPlugin("hud")||p.RequiresPlugin("feedback")||p.RequiresPlugin("stage")||p.RequiresPlugin("botvote")||p.RequiresPlugin("aiperception")||p.RequiresPlugin("tcebehavior")||p.RequiresPlugin("replay"))required.Add("Local Tactical Assist");
+        var required=new List<string>();if(p.Enabled("bomber"))required.Add("SuicideBomber");if(p.RequiresPlugin("hud")||p.RequiresPlugin("feedback")||p.RequiresPlugin("stage")||p.RequiresPlugin("botvote")||p.RequiresPlugin("aiperception")||p.RequiresPlugin("tcebehavior")||p.RequiresPlugin("replay"))required.Add("Local Tactical Assist");
         var missing=required.Where(name=>!Regex.IsMatch(listing,@"^\s*\d+\s+\"""+Regex.Escape(name)+@"\""\s+\([^\r\n]+\)\s+by\s",RegexOptions.Multiline)).ToArray();
         if(missing.Length>0)throw new IOException("插件未成功加载："+String.Join("、",missing)+"。本次不启动不完整的辅助规则。");
         if(p.RequiresPlugin("stage")||p.RequiresPlugin("aiperception")||p.RequiresPlugin("tcebehavior")||p.RequiresPlugin("replay")){var match=Regex.Match(listing,"\\\"Local Tactical Assist\\\"\\s+\\(([^)]+)\\)");Version version;Version minimum=new Version(1,0,7);if(!match.Success||!Version.TryParse(match.Groups[1].Value,out version)||version<minimum)throw new IOException("当前 AI 选项需要 Local Tactical Assist "+minimum+" 或更新版本，请使用本版本启动器及配套 server-plugins。");}

@@ -4,7 +4,7 @@
 
 ### 从旧版升级
 
-结束旧房间后再打开新版。将旧版本的 `presets/` 复制到新版本可保留公开的玩法设置；本版会统一开启必需依赖并重置隐藏 AI 参数。医疗包不再单独关闭。若使用自定义服务端目录，确认新版旁的 `server-path.txt` 仍指向正确位置。不要公开这些个人文件。
+结束旧房间后再打开新版。将旧版本的 `presets/` 复制到新版本可保留公开的玩法设置；本版会统一开启必需依赖并重置隐藏 AI 参数。1.0.7 重发版已移除医疗模块，旧预设会自动迁移。若使用自定义服务端目录，确认新版旁的 `server-path.txt` 仍指向正确位置。不要公开这些个人文件。
 
 1.0.7 起，首页文件只保存开局设置，第二页文件位于 `presets/gameplay/`。升级时复制整个目录树。旧整套文件可在首页提取开局设置，也可在第二页导入玩法设置。内置 `Default` 是只读基线；点“新建副本”后修改并保存。默认伤害为敌方子弹 100%、手雷 50%（可填 0–100），投掷比例为闪光弹 : 手雷 3:4。
 
@@ -24,7 +24,7 @@
 
 1.0.6 会先更新 Steam 应用元数据，再下载／校验专用服务器。失败最多重试三次，保留已有下载进度，并显示 SteamCMD 日志位置；失败时不改启动器的服务器路径。CMD 使用系统 Windows PowerShell，清除从 PowerShell 7 继承的不兼容模块搜索路径。结束时窗口保留，错误退出码不会被暂停命令覆盖。
 
-另须安装 [兼容的 Lua Health Kit](DEPENDENCIES.md) 到服务端插件目录。本版将医疗包设为必需项，但首次安装器和公开 ZIP 不包含该外部插件。缺少时安装器明确显示 `NOT READY TO PLAY`、目标插件目录和来源说明；运行时安装完成不代表医疗包已准备好。还需在启动器确认四项工坊及医疗依赖齐备。
+1.0.7 重发版不再要求医疗插件。若旧安装器已经报告 `App '237410' fully installed`，随后只提示缺少 Lua Health Kit，服务端下载已成功；换用本次发布包即可复用已安装目录，不需要重新下载 Valve 文件。使用新版只读检查确认运行时，再在启动器刷新四项工坊及自爆兵状态。医护职业、医疗包及除颤器已从开局装备列表移除；已有的 `healthkit.smx` 文件不删除，本启动器房间会将它卸载。
 
 ### 已有服务端 / 自定义目录
 
@@ -51,7 +51,7 @@
 
 右上角选择简体中文或 English，立即切换，语言偏好单独保存在 `%LOCALAPPDATA%\InsurgencyLAN\ui-language.txt`。也可用 `InsurgencyLAN.exe --language en` 或 `--language zh-CN` 临时指定本次语言。没有已保存选择时按 Windows 界面语言选择。
 
-总体难度负责枪法和开火反应；选择总体时右侧战术值自动同步，随后可以单独调高战术。`TacticalDifficulty: null` 表示跟随总体；具体数字表示更高战术档位。旧预设自动迁移，不改变原档位。1.0.7 的分离预设使用各自的 `Kind` 和 schema 1；内部完整配置迁移至 schema 16。切换界面语言不会修改这些值，也不改游戏分辨率。
+总体难度负责枪法和开火反应；选择总体时右侧战术值自动同步，随后可以单独调高战术。`TacticalDifficulty: null` 表示跟随总体；具体数字表示更高战术档位。旧预设自动迁移，不改变原档位。1.0.7 的分离预设使用各自的 `Kind` 和 schema 1；内部完整配置迁移至 schema 17。切换界面语言不会修改这些值，也不改游戏分辨率。
 
 ### 工坊、地图与联机
 
@@ -63,7 +63,7 @@
 
 ## English
 
-When upgrading, close the old room first. Copy your previous `presets/` folder to retain exposed gameplay settings. This version normalizes required dependencies and hidden AI parameters; medical support stays enabled. Verify any custom `server-path.txt` locally; do not publish it.
+When upgrading, close the old room first. Copy your previous `presets/` folder to retain exposed gameplay settings. This version normalizes required dependencies and hidden AI parameters; the 1.0.7 reissue removes the medical module and migrates old profiles. Verify any custom `server-path.txt` locally; do not publish it.
 
 From 1.0.7, home presets contain opening settings only. Gameplay configurations live in `presets/gameplay/`; copy the whole tree when upgrading. Import legacy files on the appropriate page to extract that scope. `Default` is immutable; use **New Copy** before editing. Default enemy bullet/frag damage is 100/50 percent (integer inputs 0–100), with flash:frag weight 3:4.
 
@@ -77,10 +77,10 @@ The setup script uses an explicit `-ServerRoot`, then the environment override, 
 
 In 1.0.6, Steam application metadata is refreshed before validation; up to three attempts retain downloaded data and report the log path. The CMD wrapper isolates system Windows PowerShell from inherited PowerShell 7 module paths, keeps the result visible and preserves failure exit codes.
 
-Install the compatible external Lua Health Kit separately as described in [DEPENDENCIES.md](DEPENDENCIES.md). It is mandatory but not fetched or bundled. If missing, setup prints `NOT READY TO PLAY`, the plugin destination and source instructions. Check Workshop and medical readiness in the launcher after runtime setup.
+The 1.0.7 reissue no longer requires a medical plugin. If the earlier installer reported `App '237410' fully installed` followed only by a missing Lua Health Kit warning, keep that server installation; no Valve redownload is needed. Use the updated package and read-only prerequisite check, then refresh Workshop and bomber status. Medic roles, kits and defibrillators are removed from loadouts. An existing `healthkit.smx` is unloaded in launcher rooms, not deleted.
 
 The CMD wrapper's execution-policy argument is process-local. Review its source and the official URLs/hashes in `dependencies.json`. Do not bypass a failed hash check or disable antivirus to install it.
 
 Subscribe to the Workshop dependencies through Steam, wait for download completion, then refresh the launcher. Selected maps must also have server/navigation resources. Native LAN discovery and direct Tailscale IP/link joining are separate mechanisms. Full second-client adapter/resource delivery remains unverified.
 
-Switch Chinese/English at the launcher's top right, or use `InsurgencyLAN.exe --language en` / `--language zh-CN` for a one-run override. The UI preference is stored separately in `%LOCALAPPDATA%\InsurgencyLAN\ui-language.txt`. Changing overall difficulty synchronizes tactics; the adjacent selector can then raise tactics independently. `TacticalDifficulty: null` means coupled behavior, with a higher explicit tier allowed. Scoped presets have their own `Kind` and schema 1; the internal full profile migrates to schema 16. Language switching does not change profiles or game display settings.
+Switch Chinese/English at the launcher's top right, or use `InsurgencyLAN.exe --language en` / `--language zh-CN` for a one-run override. The UI preference is stored separately in `%LOCALAPPDATA%\InsurgencyLAN\ui-language.txt`. Changing overall difficulty synchronizes tactics; the adjacent selector can then raise tactics independently. `TacticalDifficulty: null` means coupled behavior, with a higher explicit tier allowed. Scoped presets have their own `Kind` and schema 1; the internal full profile migrates to schema 17. Language switching does not change profiles or game display settings.

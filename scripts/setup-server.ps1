@@ -38,7 +38,6 @@ if($ValidateOnly){
     foreach($runtime in $runtimes){Assert-SetupFiles (Join-Path $ServerRoot 'insurgency') $runtime.Files}
     $null=Get-CheckpointMaps $ServerRoot
     Write-Output "PASS: release, Windows server, maps and required runtime files at $ServerRoot (read-only; gameplay not tested)"
-    if(-not (Test-Path -LiteralPath (Join-Path $ServerRoot 'insurgency\addons\sourcemod\plugins\healthkit.smx') -PathType Leaf)){Write-Warning 'REQUIRED: Lua Health Kit is not installed. See docs/DEPENDENCIES.md; the launcher will block gameplay until it is ready.'}
     return
 }
 $running=@(Get-CimInstance Win32_Process -Filter "Name='srcds.exe' OR Name='srcds_x64.exe'"|Where-Object {$_.ExecutablePath -and [String]::Equals([IO.Path]::GetDirectoryName($_.ExecutablePath),$ServerRoot.TrimEnd('\'),[StringComparison]::OrdinalIgnoreCase)})
@@ -103,9 +102,4 @@ if(-not (Test-Path -LiteralPath $cycle)){
 }
 [IO.File]::WriteAllText((Join-Path $BundleRoot 'server-path.txt'),$ServerRoot,[Text.UTF8Encoding]::new($false))
 Write-Output "Server runtime setup complete: $ServerRoot"
-if(-not (Test-Path -LiteralPath (Join-Path $target 'healthkit.smx') -PathType Leaf)){
-    Write-Warning 'NOT READY TO PLAY: required Lua Health Kit is missing. It is not included in this release or downloaded by this installer.'
-    Write-Output ("Install a compatible healthkit.smx in: "+$target)
-    Write-Output ("Source and instructions: "+(Join-Path $BundleRoot 'docs\DEPENDENCIES.md'))
-}else{Write-Output 'Medical plugin file found; confirm its compatibility in the launcher dependency list.'}
 Write-Output 'Next: finish the four Workshop downloads, open InsurgencyLAN.exe and refresh dependencies. No game/server process was started.'

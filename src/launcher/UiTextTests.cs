@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -54,7 +54,7 @@ public static class UiTextTests {
             UiText.Select("en",false);
             inspect(ReplayAnalysis.Text(new ReplayReview()));
             var filled=new ReplayReview();filled.Weapons.Add(new ReplayWeaponStats{Weapon="weapon_akm",Range="10-50 m",Events=2,HpLoss=50,RawDamage=50});filled.Lives.Add(new ReplayLifeStats{UserId=1,Life=1,Events=2,HpLoss=50,FirstHit=1,Death=2});inspect(ReplayAnalysis.Text(filled));
-            inspect(UiText.T("缺少本地服务端或插件文件：医疗包 · Lua Health Kit 原版"));
+            inspect(UiText.T("缺少本地服务端或插件文件：自爆兵 · SuicideBomber"));
             if(UiText.T("TacticalRehearsal-Main")!="TacticalRehearsal-Main")throw new Exception("Stable preset identity was localized");
             if(untranslated.Count>0){File.WriteAllLines(Path.Combine(target,"untranslated-ui.txt"),untranslated.OrderBy(x=>x),new UTF8Encoding(false));throw new Exception("Untranslated English UI text; see untranslated-ui.txt ("+untranslated.Count+")");}
             log.Add("PASS: all five English tabs, standalone-host controls, visible settings, dependency status, selectors and empty replay summary; switching both ways preserves exact preset JSON, user names and generated AI rules");

@@ -57,10 +57,6 @@ public sealed class ModuleSpec {
             Description="调整 Checkpoint 弹药库爆破目标的生命值；默认 30，本体 cvar 默认 200。",
             Evidence="使用本体 ins_cache_health 配置。具体地图可能另设初始耐久，需要实际验证。",
             Settings=new[]{SettingSpec.Number("health","弹药库目标生命值",30,1,1000,"在地图载入前设置，方便用少量爆炸物完成拆点。")}},
-        new ModuleSpec {Id="healthkit",Name="医疗包 · Lua Health Kit 原版",Version="D.Freddo · 1.6 / 必需外部插件",Source="https://github.com/thecannons/Insurgency-dy-sourcemod/blob/master/scripting/c_lua_healing_script.sp",ServerPlugin=true,DefaultEnabled=true,
-            Description="使用 35AB 医疗包物品和 D.Freddo 的 Lua Health Kit 1.6 原始治疗逻辑。正常投掷或近投后给附近己方单位回血，自己也能站在范围内恢复。",
-            Evidence="保留原作者治疗、投掷与近投行为；只修正失效实体访问、旧显示标签及不存在的可选资源引用。不接管右键直接回血，不含除颤器。",
-            Settings=new[]{SettingSpec.Choice("behavior","医疗包行为","original",new[]{"original"},new[]{"原版投掷 / 近投后范围治疗"},"使用原作者 1.6：350 半径、0.8 秒一跳、每跳随机 1–3 HP、持续 24 秒。没有自制右键直接回血钩子。")}},
         new ModuleSpec {Id="bomber",Name="自爆兵 · SuicideBomber",Version="rrrfffrrr · 1.0.4",Source="https://github.com/vulpes33/Insurgency-server-plugins",ServerPlugin=true,DefaultEnabled=true,
             Description="现有 SourceMod 自爆兵插件候选；识别 35AB 剧本的 bomber 敌人。独立开关，不添加玩家复杂职业系统。",
             Evidence="CCSG 医护与自爆兵由用户实测确认；插件名称和参数未由服主公开。",
@@ -122,7 +118,7 @@ public sealed class SessionProfile {
     public bool RequiresPlugin(string id){return Enabled(id)&&ModuleSpec.Find(id).ServerPlugin&&(id!="feedback"||Toggle("feedback","killText")||Toggle("feedback","killSound"));}
     public bool NeedsServer {get{return Modules.Any(m=>RequiresPlugin(m.Id));}}
     public static SessionProfile Create(string name,bool assisted) {
-        var p=new SessionProfile {Schema=16,Name=name,Map="ministry_coop",Enemies=15,Difficulty=assisted?6:1,FriendlyBots=0,MaxRounds=10,FriendlyFire=true};
+        var p=new SessionProfile {Schema=17,Name=name,Map="ministry_coop",Enemies=15,Difficulty=assisted?6:1,FriendlyBots=0,MaxRounds=10,FriendlyFire=true};
         foreach(var spec in ModuleSpec.All){var state=new ModuleState {Id=spec.Id,Enabled=spec.DefaultEnabled&&(!spec.ServerPlugin||assisted)&&(!AiEnhancements.Ids.Contains(spec.Id)||assisted)};foreach(var s in spec.Settings)state.Options[s.Key]=s.Default;p.Modules.Add(state);}
         if(!assisted){p.Module("feedback").Enabled=true;p.Module("feedback").Options["killText"]="0";p.Module("feedback").Options["killSound"]="0";}
         return p;
@@ -133,12 +129,11 @@ public sealed class SessionProfile {
         var p=Create(MainName,assisted);
         p.Map="contact_coop";p.Enemies=20;p.Difficulty=assisted?4:1;p.TacticalDifficulty=assisted?(int?)7:null;p.FriendlyBots=MaxFriendlyBots;p.VirtualLan=true;
         p.Module("stage").Options["lives"]="5";p.Module("stage").Options["carryFixed"]="0";
-        p.Module("healthkit").Enabled=true;
         return p;
     }
     public SessionProfile Clone(){return ProfileStore.Decode(ProfileStore.Encode(this));}
     public void Validate() {
-        if(Schema!=16)throw new InvalidDataException("不支持的预设版本。");
+        if(Schema!=17)throw new InvalidDataException("不支持的预设版本。");
         if(String.IsNullOrWhiteSpace(Name)||Name.Length>60||Name.Any(Char.IsControl))throw new InvalidDataException("预设名称必须为 1–60 个字符。");
         if(!LocalContent.SafeToken(Map))throw new InvalidDataException("地图名称无效。");
         if(Enemies<1||Enemies>40||Difficulty<0||Difficulty>10||FriendlyBots<0||FriendlyBots>MaxFriendlyBots||MaxRounds<1||MaxRounds>100)throw new InvalidDataException("预设中的人数、难度或轮数超出范围。");
@@ -148,14 +143,13 @@ public sealed class SessionProfile {
             var state=Modules.SingleOrDefault(m=>m.Id==spec.Id);if(state==null||state.Options==null||state.Options.Count!=spec.Settings.Length)throw new InvalidDataException("预设模组选项不完整："+spec.Name);
             foreach(var s in spec.Settings){string v;if(!state.Options.TryGetValue(s.Key,out v)||!s.Valid(v))throw new InvalidDataException("预设选项无效："+spec.Name+" / "+s.Label);}
         }
-        if(!Enabled("armory35")&&(Enabled("healthkit")||Enabled("bomber")))throw new InvalidDataException("医疗包和自爆兵需要启用 35AB。");
+        if(!Enabled("armory35")&&Enabled("bomber"))throw new InvalidDataException("自爆兵需要启用 35AB。");
         if(!Enabled("armory35")&&(Enabled("br1loadout")||Enabled("tcebehavior")))throw new InvalidDataException("敌方配装和 TCE 行为适配需要启用 35AB。");
         if(EffectiveTacticalDifficulty>=4&&!Enabled("aiperception"))throw new InvalidDataException("难度 4–10 需要启用 AI 感知增强模块。");
     }
     public ModSpec Theater() {
         if(!Enabled("armory35"))return ModSpec.Create().Single(m=>m.Id=="");
-        string kind=Enabled("bomber")?"medicbomber":Enabled("healthkit")?"medic":"";
-        string t="theater_35angrybots"+Value("armory35","slots")+"p_modern_"+(kind.Length>0?kind+"_":"")+"default";
+        string t="theater_35angrybots"+Value("armory35","slots")+"p_modern_default";
         return new ModSpec {Name="35AB · 现代武器",Id="859127166",Theater=t,Requirements=new[]{"859127166"},Description="35AB 公开工坊版本"};
     }
 }
@@ -163,7 +157,7 @@ public sealed class SessionProfile {
 public static class ProfileStore {
     private static JavaScriptSerializer Json(){return new JavaScriptSerializer {MaxJsonLength=131072,RecursionLimit=20};}
     public static string Encode(SessionProfile p){p.Validate();return Json().Serialize(p);}
-    public static SessionProfile Decode(string text){if(text==null||text.Length>131072)throw new InvalidDataException("预设文件过大。");var p=Json().Deserialize<SessionProfile>(text);if(p==null)throw new InvalidDataException("空预设。");Migrate(p);MigrateAi(p);MigrateUnified(p);MigrateTactics(p);MigrateSquad(p);MigrateIntel(p);MigrateElite(p);MigrateDefense(p);MigrateTeamwork(p);MigrateReplay(p);MigrateFriendlyLimit(p);MigrateDifficultySplit(p);MigrateCombatOptions(p);p.Validate();return p;}
+    public static SessionProfile Decode(string text){if(text==null||text.Length>131072)throw new InvalidDataException("预设文件过大。");var p=Json().Deserialize<SessionProfile>(text);if(p==null)throw new InvalidDataException("空预设。");Migrate(p);MigrateAi(p);MigrateUnified(p);MigrateTactics(p);MigrateSquad(p);MigrateIntel(p);MigrateElite(p);MigrateDefense(p);MigrateTeamwork(p);MigrateReplay(p);MigrateFriendlyLimit(p);MigrateDifficultySplit(p);MigrateCombatOptions(p);if(p.Schema==16){p.Modules.RemoveAll(m=>m.Id=="healthkit");p.Schema=17;}p.Validate();return p;}
     private static void MigrateCombatOptions(SessionProfile p){if(p.Schema!=15)return;var state=p.Module("br1loadout");foreach(var s in ModuleSpec.Find("br1loadout").Settings.Where(s=>s.Key=="grenadeMix"||s.Key=="bulletDamage"||s.Key=="grenadeDamage"))if(!state.Options.ContainsKey(s.Key))state.Options[s.Key]=s.Default;p.Schema=16;}
     private static void MigrateDifficultySplit(SessionProfile p){if(p.Schema!=14)return;p.TacticalDifficulty=null;p.Schema=15;}
     private static void MigrateFriendlyLimit(SessionProfile p){if(p.Schema!=13)return;if(p.FriendlyBots==3)p.FriendlyBots=SessionProfile.MaxFriendlyBots;p.Schema=14;}
@@ -195,7 +189,8 @@ public static class ProfileStore {
         if(old.Options.Count!=oldSettings.Length||oldSettings.Any(s=>!old.Options.ContainsKey(s.Key)||!s.Valid(old.Options[s.Key])))throw new InvalidDataException("旧预设医护选项无效。");
         bool assisted=old.Enabled||p.Enabled("bomber")||p.Enabled("hud")||p.Enabled("stage")||(p.Enabled("feedback")&&(p.Value("feedback","killText")=="1"||p.Value("feedback","killSound")=="1"));
         p.Modules.Remove(old);
-        foreach(string id in new[]{"healthkit","botvote","objectives"}){var spec=ModuleSpec.Find(id);var state=new ModuleState{Id=id,Enabled=id=="healthkit"?old.Enabled:id=="objectives"?true:assisted};foreach(var s in spec.Settings)state.Options[s.Key]=s.Default;p.Modules.Add(state);}
+        p.Modules.Add(new ModuleState{Id="healthkit",Enabled=old.Enabled,Options=new Dictionary<string,string>{{"behavior","original"}}});
+        foreach(string id in new[]{"botvote","objectives"}){var spec=ModuleSpec.Find(id);var state=new ModuleState{Id=id,Enabled=id=="objectives"||assisted};foreach(var s in spec.Settings)state.Options[s.Key]=s.Default;p.Modules.Add(state);}
         if(p.Module("hud").Options.ContainsKey("enemies"))throw new InvalidDataException("旧预设包含未知 HUD 选项。");
         p.Module("hud").Options["enemies"]="1";p.Module("hud").Options["progress"]="1";
         foreach(string key in new[]{"carryLives","defenseRetries"}){if(p.Module("stage").Options.ContainsKey(key))throw new InvalidDataException("旧预设包含未知阶段选项。");p.Module("stage").Options[key]="2";}
@@ -271,7 +266,9 @@ public static class ProfileStore {
         b.AppendLine("sm_tactical_enemy_hold_seconds "+p.Value("stage","enemyHold"));
         b.AppendLine("sm_tactical_spawn_safe "+p.Value("stage","spawnSafe"));b.AppendLine("sm_tactical_spawn_radius "+p.Value("stage","spawnRadius"));
         foreach(var key in new[]{"lives","retryBonus","carryFixed","carryLives","retryLimit","respawnDelay","retryDelay","summary"})b.AppendLine("sm_tactical_"+key+" "+p.Value("stage",key));
-        b.AppendLine(p.Enabled("healthkit")?"sm plugins load healthkit":"sm plugins unload healthkit");
+        // Retire the earlier local medical plugin for this room; do not delete
+        // a server owner's external plugin file or modify subscribed assets.
+        b.AppendLine("sm plugins unload healthkit");
         b.AppendLine("sm_suicide_enabled "+(p.Enabled("bomber")?"1":"0"));
         b.AppendLine("sm_suicide_bomber \"bomber\"");
         b.AppendLine("sm_suicide_detonate_range "+p.Value("bomber","range"));

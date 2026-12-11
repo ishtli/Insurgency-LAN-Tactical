@@ -43,13 +43,13 @@ public static class AiEnhancements {
     public static bool TheaterEnabled(SessionProfile p){return p.Enabled("armory35")&&(p.Enabled("br1loadout")||(p.Enabled("tcebehavior")&&(p.Toggle("tcebehavior","closeSmg")||p.Toggle("tcebehavior","marksman"))));}
     public static int[] TacticalChoices(int overall){var choices=new List<int>();if(overall<4)choices.Add(overall);for(int n=Math.Max(4,overall);n<=10;n++)choices.Add(n);return choices.ToArray();}
     public static int BotSupply(SessionProfile p){return p.EffectiveTacticalDifficulty>=4&&p.Enabled("br1loadout")?p.Number("br1loadout","supply"):p.Number("armory35","botSupply");}
-    public static string Rules(SessionProfile p){var b=new StringBuilder();if(p.EffectiveTacticalDifficulty>=4&&TheaterEnabled(p))b.AppendLine("mp_theater_override codex_ai");
+    public static string Rules(SessionProfile p){var b=new StringBuilder();if(p.Enabled("armory35"))b.AppendLine("mp_theater_override codex_native");if(p.EffectiveTacticalDifficulty>=4&&TheaterEnabled(p))b.AppendLine("mp_theater_override codex_ai");
         b.AppendLine("mp_supply_token_bot_base "+BotSupply(p));
         if(!p.NeedsServer)return b.ToString();
         b.AppendLine("sv_cheats 0");
         b.AppendLine("sm_tactical_ai "+(p.Enabled("aiperception")?"1":"0"));
         b.AppendLine("sm_tactical_ai_preset "+p.Difficulty);b.AppendLine("sm_tactical_ai_tactics "+p.EffectiveTacticalDifficulty);b.AppendLine("ins_bot_difficulty "+Math.Min(p.Difficulty,3));
-        b.AppendLine("sm_tactical_ai_original_theater \""+p.Theater().Theater+"\"");b.AppendLine("sm_tactical_ai_layer "+(TheaterEnabled(p)?"1":"0"));
+        b.AppendLine("sm_tactical_ai_original_theater \""+(p.Enabled("armory35")?"codex_native":p.Theater().Theater)+"\"");b.AppendLine("sm_tactical_ai_layer "+(TheaterEnabled(p)?"1":"0"));
         b.AppendLine("sm_tactical_ai_supply_base "+p.Value("armory35","botSupply"));b.AppendLine("sm_tactical_ai_supply_enhanced "+(p.Enabled("br1loadout")?p.Value("br1loadout","supply"):p.Value("armory35","botSupply")));b.AppendLine("sm_tactical_ai_supply_player "+p.Value("armory35","supply"));
         string[] mix=p.Value("br1loadout","grenadeMix").Split(':');
         b.AppendLine("sm_tactical_ai_flash_weight "+mix[0]);b.AppendLine("sm_tactical_ai_frag_weight "+mix[1]);
@@ -75,15 +75,29 @@ public static class AiEnhancements {
         string dir=LanSession.SessionDir(root),owner=Path.Combine(dir,"owner.txt");
         if(!File.Exists(owner)||File.ReadAllText(owner)!="InsurgencyLocalLan-v1")throw new IOException("AI 配置目录不属于本启动器。");
         var sources=AiWorkshopSources.Load(p,content);File.WriteAllText(Path.Combine(dir,@"cfg\codex_ai_sources.cfg"),sources.Rules(),Encoding.ASCII);File.WriteAllText(Path.Combine(dir,@"cfg\codex_live_ai.cfg"),"// Current room vote overrides; cleared by the launcher.\n",Encoding.ASCII);
-        if(!TheaterEnabled(p))return;
+        if(!p.Enabled("armory35"))return;
         List<string> paths;if(!content.Packages.TryGetValue("859127166",out paths))throw new IOException("AI 配装需要 35AB 公开资源。");
         var entries=new Dictionary<string,VpkEntry>(StringComparer.OrdinalIgnoreCase);
         foreach(string file in paths.Where(s=>s.EndsWith("_dir.vpk",StringComparison.OrdinalIgnoreCase)||(!s.EndsWith("_dir.vpk",StringComparison.OrdinalIgnoreCase)&&!System.Text.RegularExpressions.Regex.IsMatch(s,@"_\d{3}\.vpk$"))))foreach(var e in Vpk.Read(file))if(e.Path.StartsWith("scripts/theaters/",StringComparison.OrdinalIgnoreCase)&&e.Path.EndsWith(".theater",StringComparison.OrdinalIgnoreCase))entries[Path.GetFileName(e.Path)]=e;
         var archive=new PublicTheaters(entries);string original=PublicTheater(p);var body=archive.Read(original+".theater").Child("theater");var checkpoint=archive.Read(original+"_checkpoint.theater").Child("theater");
         if(body==null||body.Child("player_templates")==null||checkpoint==null||checkpoint.Child("teams")==null)throw new IOException("35AB 剧本结构不符合预期，未生成不完整的 AI 配装。");
-        string text=BuildTheater(p,original,body,checkpoint,archive.Weapons(),sources,archive.Equipment());
+        body=body.Copy();checkpoint=checkpoint.Copy();
+        // Start from the non-medical Workshop theater. Copy only the bomber and
+        // enemy squad selection; never import the medical security roster.
+        if(p.Enabled("bomber")){
+            string bomber=original.Replace("_modern_default","_modern_medicbomber_default");
+            var bomberBody=archive.Read(bomber+".theater").Child("theater");var bomberCheckpoint=archive.Read(bomber+"_checkpoint.theater").Child("theater");
+            var roles=bomberBody==null?null:bomberBody.Child("player_templates");var enemyTeams=bomberCheckpoint==null?null:bomberCheckpoint.Child("teams");
+            var role=roles==null?null:roles.Child("template_coop_bomber");var enemy=enemyTeams==null?null:enemyTeams.Child("insurgents");
+            if(role==null||enemy==null)throw new IOException("35AB 缺少自爆兵模板。");
+            body.Child("player_templates").Put(role.Copy());
+            checkpoint.Child("teams").Put(enemy.Copy());
+        }
         string folder=Path.Combine(dir,@"scripts\theaters");if(Directory.Exists(folder)&&(File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)throw new IOException("AI 剧本目录不能是链接。");Directory.CreateDirectory(folder);
-        foreach(string name in new[]{"codex_ai.theater","codex_ai_checkpoint.theater","codex_ai_coop_shared.theater"})File.WriteAllText(Path.Combine(folder,name),text,new UTF8Encoding(false));
+        var nativeTemplates=new TheaterNode("player_templates",body.Child("player_templates").Children.Where(n=>n.Name=="template_coop_bomber").Select(n=>n.Copy()).ToArray());
+        string native="// Non-medical 35AB baseline; original AI behavior and optional bomber.\n\"#base\" \""+original+"_checkpoint.theater\"\n"+new TheaterNode("theater",nativeTemplates,new TheaterNode("teams",checkpoint.Child("teams").Child("insurgents").Copy()));
+        foreach(string name in new[]{"codex_native.theater","codex_native_checkpoint.theater","codex_native_coop_shared.theater"})File.WriteAllText(Path.Combine(folder,name),native,new UTF8Encoding(false));
+        if(TheaterEnabled(p)){string text=BuildTheater(p,original,body,checkpoint,archive.Weapons(),sources,archive.Equipment());foreach(string name in new[]{"codex_ai.theater","codex_ai_checkpoint.theater","codex_ai_coop_shared.theater"})File.WriteAllText(Path.Combine(folder,name),text,new UTF8Encoding(false));}
     }
     sealed class PublicTheaters {
         readonly Dictionary<string,VpkEntry> entries;readonly Dictionary<string,TheaterNode> parsed=new Dictionary<string,TheaterNode>(StringComparer.OrdinalIgnoreCase);
@@ -124,8 +138,7 @@ public static class AiEnhancements {
             foreach(string grenade in new[]{"weapon_m84","weapon_m67","weapon_m84","weapon_m67"})ordered.Add(new TheaterNode("weapon",grenade));
             ordered.Add(armor.Copy());
             foreach(var item in buy.Children)if(item!=carrier&&item!=armor&&!(item.Name=="weapon"&&(Throwable(item.Value)||item.Value=="weapon_defib"||item.Value=="weapon_healthkit")))ordered.Add(item.Copy());
-            if(p.Enabled("healthkit")&&buy.Children.Any(n=>n.Name=="weapon"&&n.Value=="weapon_healthkit"))ordered.Add(new TheaterNode("weapon","weapon_healthkit"));
-            buy.Children=BudgetOrder(ordered,p.Number("armory35","supply"),equipment);allowed.Children.RemoveAll(n=>n.Name=="weapon"&&(n.Value=="weapon_defib"||n.Value=="weapon_m18_impact"||!p.Enabled("healthkit")&&n.Value=="weapon_healthkit"));
+            buy.Children=BudgetOrder(ordered,p.Number("armory35","supply"),equipment);allowed.Children.RemoveAll(n=>n.Name=="weapon"&&(n.Value=="weapon_defib"||n.Value=="weapon_m18_impact"||n.Value=="weapon_healthkit"));
             foreach(string grenade in new[]{"weapon_m84","weapon_m67"})if(!allowed.Children.Any(n=>n.Name=="weapon"&&n.Value==grenade))allowed.Children.Add(new TheaterNode("weapon",grenade));
             names[slot.Value]=role.Name;generated.Children.Add(role);
         }

@@ -4,7 +4,7 @@
 
 ## 自动构建与界面
 
-执行 `scripts/build.ps1 -SelfTest`，最终本地结果目录标识：`20261211-090145-9d9079c9`。生产 SourcePawn 编译通过；以下检查通过：
+执行 `scripts/build.ps1 -SelfTest`，重发版最终本地结果目录标识：`20261211-093345-c5fc7080`（首发版为 `20261211-090145-9d9079c9`）。生产 SourcePawn 编译通过；以下检查通过：
 
 - 首页／玩法文件分别序列化、独立加载，旧整套预设分别提取对应范围；只读 Default 与大小写绕过保护；隐藏 AI 参数不能经玩法导入开放。
 - 子弹 100%、手雷 50%，数字框限制 0–100 整数；五组闪光弹／手雷比例和正确的默认方向。自定义我方装备点数及伤害值可保存、加载并生成服务端配置。
@@ -14,6 +14,16 @@
 - 五页中英文界面与状态解析；切换语言不改变配置、用户名称和 AI 规则。已查看第二页默认／自定义设置及服务器页渲染图。
 - 原有难度组合、游玩日志、插件升级／回退与显示设置保留测试。
 - `SetupServer.cmd` 真实 CMD 路径／取消／退出码检查，PowerShell 模块路径隔离、已有服务端只读校验、DHooks 缺失检测、离线安装及 Checkpoint 地图池。没有在本轮重新通过网络下载全部 Valve 内容。
+
+## 医疗包移除修订
+
+- 完整旧预设由 schema 16 迁移至 17，只删除医疗模块，其余保存值逐项序列化比较保持一致；更早的医护、医疗包及难度预设迁移检查也通过。
+- 读取实际订阅的 35AB，检查 8／12 人剧本与 0／3／4／10 档：生成的原版及增强适配层均不含医疗装备或医护职业，保留自爆兵模板与敌方编组；切回原版难度指向非医护适配层。安装后清理生成文件通过。
+- 依赖列表已移除医疗包，查看了中文页面渲染图；中英文界面检查通过。真实 CMD 与离线安装测试不再要求医疗文件或发出旧的缺失警告。
+- 在移走医疗插件的隔离服务端上分别启动增强配置及原版 3 档；两次都进入运行状态，生产战术插件与 SuicideBomber 正常加载，插件列表没有 Lua Health Kit。实际读取剧本分别为 `codex_ai` 与 `codex_native`，自爆兵开关为 1。结束后检查受管理目录清理。
+- 对用户已由旧安装器完成的服务端执行新版 `-ValidateOnly`，文件与运行时检查通过，没有下载或改写该目录。此项是只读就绪检查，不代表真人游玩验收。
+
+以下原有伤害、加入和进程生命周期验证来自首发 1.0.7；医疗移除没有修改这些插件逻辑。本次没有重新进行双端或真人装备菜单操作。
 
 ## 隔离专用服务器
 
@@ -41,6 +51,8 @@
 ## English
 
 Windows build/self-tests passed, including scoped presets, immutable Default, integer damage bounds, five weighted grenade choices, squad/quota contracts, host lifecycle, bilingual UI, installer CMD behavior, split difficulty, replay and display preservation.
+
+The medical-removal reissue passed the complete suite again (`20261211-093345-c5fc7080`). Schema-16 migration retains unrelated settings; actual subscribed 8/12-slot theaters at tiers 0/3/4/10 omit medical roles/items and preserve bombers. Both enhanced and native-tier-3 isolated servers started with no medical plugin, selected the intended theater and loaded SuicideBomber and the production tactical plugin. The existing user server also passed the updated read-only prerequisite check without redownloading files. Actual human loadout-menu interaction and two-client gameplay were not repeated.
 
 An isolated native server loaded production 1.0.7 without a client, answered RCON/UDP queries and survived over three minutes of no-client idle. Normal stop, startup cancellation and intentional process termination were detected and cleaned up.
 
