@@ -1,10 +1,10 @@
-// Native capture counts represent eligibility to cap/block, not physical human
+// Native capture counts represent eligibility to cap/block, not physical team
 // presence. Test the linked brush volume directly, even while capture is locked.
 #define HOLD_ZONES 24
 int holdZoneRefs[HOLD_ZONES],holdZoneCount;
 bool holdZoneDisabledByUs[HOLD_ZONES];
-bool holdHumanPresent,holdEnemyPresent;
-void HoldZonesClear(){holdZoneCount=0;holdHumanPresent=false;holdEnemyPresent=false;for(int i=0;i<HOLD_ZONES;i++)holdZoneDisabledByUs[i]=false;}
+bool holdHumanPresent,holdBuddyPresent,holdEnemyPresent;
+void HoldZonesClear(){holdZoneCount=0;holdHumanPresent=false;holdBuddyPresent=false;holdEnemyPresent=false;for(int i=0;i<HOLD_ZONES;i++)holdZoneDisabledByUs[i]=false;}
 void HoldZonesShield(){
     for(int i=0;i<holdZoneCount;i++){int zone=EntRefToEntIndex(holdZoneRefs[i]);if(zone>MaxClients&&IsValidEntity(zone)&&HasEntProp(zone,Prop_Data,"m_bDisabled")&&!GetEntProp(zone,Prop_Data,"m_bDisabled")){if(AcceptEntityInput(zone,"Disable"))holdZoneDisabledByUs[i]=true;}}
 }
@@ -29,13 +29,15 @@ bool HoldBodyInZone(int client,int zone){
     test[2]=origin[2]+maxs[2]-2.0;return TR_GetPointContentsEnt(zone,test)!=0;
 }
 bool HoldZonesValid(){for(int i=0;i<holdZoneCount;i++){int zone=EntRefToEntIndex(holdZoneRefs[i]);if(zone>MaxClients&&IsValidEntity(zone))return true;}return false;}
-bool HoldHumansInside(){
-    // Fail paused on an unidentifiable zone instead of inflicting a false loss.
-    if(holdZoneCount==0)return true;
-    if(!HoldZonesValid())return true;
-    for(int client=1;client<=MaxClients;client++)if(Human(client)&&IsPlayerAlive(client))for(int i=0;i<holdZoneCount;i++){int zone=EntRefToEntIndex(holdZoneRefs[i]);if(zone>MaxClients&&IsValidEntity(zone)&&HoldBodyInZone(client,zone))return true;}
-    return false;
+void HoldDefendersInside(bool &human,bool &buddy){
+    human=false;buddy=false;
+    for(int client=1;client<=MaxClients;client++)if(IsClientInGame(client)&&GetClientTeam(client)==2&&IsPlayerAlive(client))for(int i=0;i<holdZoneCount;i++){
+        int zone=EntRefToEntIndex(holdZoneRefs[i]);if(zone>MaxClients&&IsValidEntity(zone)&&HoldBodyInZone(client,zone)){
+            if(Human(client))human=true;else if(IsFakeClient(client))buddy=true;break;
+        }
+    }
 }
+bool HoldDefendersPresent(){return holdHumanPresent||holdBuddyPresent;}
 int HoldEnemiesInside(){
     int count;for(int client=1;client<=MaxClients;client++)if(AiEnemy(client)&&IsPlayerAlive(client))for(int i=0;i<holdZoneCount;i++){int zone=EntRefToEntIndex(holdZoneRefs[i]);if(zone>MaxClients&&IsValidEntity(zone)&&HoldBodyInZone(client,zone)){count++;break;}}return count;
 }

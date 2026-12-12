@@ -76,3 +76,11 @@ English: follow telemetry distinguishes native navigation, grounded route links 
 1.0.9 的复盘界面将内部战术 4–10 显示成 0–6，并按 100 ms 检查已提交投掷的提醒提前量。旧版本仍按旧编号和 800 ms 门槛读取，不把旧日志误判为新版行为。服务端能核对发送语音与真实出手时刻，无法证明客户端实际听清提醒。
 
 English: `defense_control_clock` and `defense_control_complete` track the native duration of actual uncontested human control, independently of the enemy-occupation failure timer. `enemy_stage_redeploy` records native respawning; later actor samples show final positions. An idle-return event is an order, not arrival. Review uses displayed tactics 0–6 and a 100 ms warning threshold for 1.0.9, retaining legacy interpretation for older logs. Audio delivery is not a client audibility test.
+
+## 1.1.0 友军守点
+
+`state` 增加 `hold_buddy`、`hold_defenders`；`defense_control_clock` 增加 `friendly_inside`、`defenders_inside`。它们分别表示点内是否有存活友军 Bot、是否有任一我方防守者。原 `hold_human` / `human_inside` 仍只表示真人。
+
+成功计时允许真人或友军独占据点；敌方计时只在没有我方防守者时累计。复盘优先读取 `hold_defenders`，旧日志缺少该字段时使用原 `hold_human`，保留当时的判定规则。
+
+English: 1.1.0 adds explicit friendly/defender occupancy without relabeling Bots as humans. Both clocks use living team occupancy. Legacy logs fall back to their original human-presence field.

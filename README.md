@@ -2,7 +2,7 @@
 
 [中文说明](#中文说明) · [English](#english) · [下载 / Releases](https://github.com/ishtli/Insurgency-LAN-Tactical/releases)
 
-1.0.9：[本版变化](docs/RELEASE_NOTES_1.0.9.md) · [AI 难度设计](docs/AI_BALANCE.md) · [实际验证与限制](docs/VALIDATION_1.0.9.md)
+1.1.0：[本版变化](docs/RELEASE_NOTES_1.1.0.md) · [AI 难度设计](docs/AI_BALANCE.md) · [实际验证与限制](docs/VALIDATION_1.1.0.md)
 
 ## 中文说明
 
@@ -23,7 +23,7 @@
 
 Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅助插件。以公开版 **35 Angry Bots** 为基础，提供 AI 难度、个人复活、阶段失败重试、状态显示和离线复盘。
 
-**1.0.9：枪法 0–10 与战术 0–6 独立选择，局内投票采用中英双语。** 默认枪法 3、战术 4；调整低档瞄准，保留 10 档 `impossible`。友军以破片雷为主，提醒移到实际出手前约 0.1 秒。推进新目标时敌军按原生出生系统重新部署；反攻阶段按真人实际占点时间计时。
+**1.1.0：状态栏分开显示守点成功剩余时间与敌方控点倒计时，并标明暂停原因。** 存活真人或友军 Bot 在点内、无敌人争夺时都会累计成功守点时间；双方争夺时两边均暂停，尸体不计入。成功时长沿用本次原生反攻设定，敌方独占失败阈值仍为 180 秒。枪法 0–10、战术 0–6 保持独立，默认 3 / 4。
 
 发布默认配置：Contact、20 名敌军、2 名友军、枪法 3、战术 4、整图 10 轮；开局 5 次额外复活，新目标沿用本图最高额度，每次失败重试加 1。友军伤害、虚拟局域网兼容与游玩日志默认开启。
 
@@ -47,7 +47,7 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 | 新目标额度 | 固定次数，或沿用本图曾分配的最高额度；攻转守不补满 |
 | 失败重试 | 进攻、守点失败均恢复到该点的进攻开始；按设置增加并补满额度 |
 | 状态显示 | 常驻显示 HP、护甲等级、敌人数、剩余复活及目标进度；只提示击杀 |
-| 守点 | 敌方独占计时默认 180 秒，真人进入暂停，耗尽回到该点进攻。反攻结束计时只累计真人在点内且无敌人争夺的时间；全队死亡、点内无人或仅有友军 Bot 均暂停 |
+| 守点 | 真人或存活友军 Bot 在点内、无敌人争夺时累计成功时间；双方争夺时两边计时均暂停，空点也暂停。成功剩余与敌方独占失败剩余分行显示，均标明暂停原因；敌方独占阈值 180 秒，耗尽回到该点进攻 |
 | 新目标部署 | 存活敌军经原生出生系统重新部署到当前进攻目标；闲置敌人用原生导航回防，接敌后让位于战斗行为 |
 | 局内投票 | 中英双语：枪法 0–10、战术 0–6、敌人数、队友增删；房主可免投票冷却 |
 | 移动与协同 | 敌军保留有地面和碰撞检查的脱困、爆炸后短时推进；友军用原生导航追随玩家附近的位置，保留卡住后的有限回退。真实接敌时持枪掩护，不主动侧绕突击 |
@@ -112,7 +112,7 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 .\scripts\build.ps1 -SelfTest
 # 使用已有 SDK：
 .\scripts\build.ps1 -SourceModScripting 'C:\SDK\sourcemod\scripting' -SelfTest
-.\scripts\package.ps1 -Version 1.0.9
+.\scripts\package.ps1 -Version 1.1.0
 ```
 
 输出在 `dist/`：完整 Windows ZIP 与 `SHA256SUMS.txt`。只上传这些公开成品；不要上传自己的 `presets/`、`server-path.txt`、实战日志、服务端目录、RCON 配置或游戏资源。源码授权文件与对应 SourcePawn 源码随包提供。
@@ -144,11 +144,11 @@ The ZIP does not redistribute game or Workshop assets. This project has no separ
 
 ### Project and features
 
-**Insurgency LAN Tactical 1.0.9** is a Windows launcher and SourceMod gameplay helper for **Insurgency (2014), Steam App 222880**. It builds on the public 35 Angry Bots Workshop package. This is not a Sandstorm mod or an exact reproduction of a private server.
+**Insurgency LAN Tactical 1.1.0** is a Windows launcher and SourceMod gameplay helper for **Insurgency (2014), Steam App 222880**. It builds on the public 35 Angry Bots Workshop package. This is not a Sandstorm mod or an exact reproduction of a private server.
 
 The project prioritizes locally tested single-player co-op. A 1–4 player LAN workflow is intended, but multi-client resource distribution and every map's restart/spawn behavior are not fully validated.
 
-New in 1.0.9: independent **Shooting 0–10 / Tactics 0–6**, bilingual in-game settings votes, remapped lower-tier aim, committed friendly grenade warnings roughly 0.1 seconds before release, native enemy redeployment at the next objective, and a counterattack clock that counts actual human control. The read-only gameplay `Default` uses friendly supply 25, enhanced enemy supply 32, **flash : frag 1 : 2, bullet damage 100%, frag damage 50%**. Ratios 1:1, 3:4, 4:3, 1:2, 2:1, 1:3 and 3:1 affect both enemy loadout preference and selection. Finite inventory slots are rounded; unavailable types fall back. Friendlies prefer frags independently. Damage percentages accept 0–100 and only scale the specified enemy damage against the security team.
+New in 1.1.0: the status panel shows separate **defense-success remaining time** and **enemy-occupation remaining time**, with pause reasons. Living human players or friendly Bots count as defenders; a contested or empty point pauses both clocks. Success uses the current native counterattack duration; enemy-exclusive occupation retains its separate 180-second failure threshold. Shooting 0–10 and Tactics 0–6 remain independent (default 3 / 4). The read-only gameplay `Default` uses friendly supply 25, enhanced enemy supply 32, **flash : frag 1 : 2, bullet damage 100%, frag damage 50%**. Ratios 1:1, 3:4, 4:3, 1:2, 2:1, 1:3 and 3:1 affect both enemy loadout preference and selection. Finite inventory slots are rounded; unavailable types fall back. Friendlies prefer frags independently. Damage percentages accept 0–100 and only scale the specified enemy damage against the security team.
 
 New human arrivals deploy after choosing a class/loadout, inheriting the highest remaining quota among existing humans. Reconnecting identities retain their own quota. Humans plus friendly Bots are capped at four; human arrivals displace Bots. Friendly Bots remain capped at two.
 
@@ -210,7 +210,7 @@ On Windows with .NET Framework 4.x and PowerShell:
 
 ```powershell
 .\scripts\build.ps1 -SelfTest
-.\scripts\package.ps1 -Version 1.0.9
+.\scripts\package.ps1 -Version 1.1.0
 ```
 
 The build downloads a pinned official SourceMod SDK when no local scripting path is provided. `dist/` contains the complete Windows ZIP and SHA-256 checksum. The release omits personal profiles, server paths, logs, credentials and game/Workshop assets.

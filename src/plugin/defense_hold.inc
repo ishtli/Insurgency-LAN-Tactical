@@ -9,6 +9,7 @@ bool holdOwnPause,holdFailureLock;
 bool holdSavedInsurgentLock,holdOwnCaptureLock;
 #include "hold_zone.inc"
 #include "hold_native.inc"
+#include "hold_status.inc"
 float HoldAdvance(float elapsed,float delta,bool enemies,bool defenders){if(!enemies||defenders)return elapsed;if(delta<0.0)delta=0.0;return elapsed+delta;}
 void HoldInit(){enemyHoldSeconds=CreateConVar("sm_tactical_enemy_hold_seconds","180","Uncontested enemy control needed to lose a defended point",0,true,180.0,true,600.0);HoldNativeInit();}
 void HoldResume(){
@@ -54,12 +55,14 @@ void HoldUpdate(){
     // only the linked capture triggers and lock enemy capture, then count actual
     // brush occupancy ourselves. The native attack/defense spawn I/O is untouched.
     HoldShield(obj);
-    int enemies=HoldEnemiesInside();holdEnemyPresent=enemies>0;bool human=HoldHumansInside();
+    int enemies=HoldEnemiesInside();holdEnemyPresent=enemies>0;bool human,buddy;HoldDefendersInside(human,buddy);
     if(human!=holdHumanPresent)LogMessage("HOLD_HUMAN_PRESENCE point=%d inside=%d native_security=%d remaining=%.2f zones=%d",stage,human,GetEntProp(obj,Prop_Send,"m_nSecurityCount",_,stage),enemyHoldSeconds.FloatValue-holdElapsed,holdZoneCount);
-    holdHumanPresent=human;holdElapsed=HoldAdvance(holdElapsed,now-holdLastFrame,enemies>0,holdHumanPresent);holdLastFrame=now;
-    // Actual uncontested human presence is required. Empty points and friendly
-    // bots alone do not earn defense time, including the trip back after death.
-    if(!human||enemies>0||!HoldZonesValid())HoldPause();
+    if(buddy!=holdBuddyPresent)LogMessage("HOLD_BUDDY_PRESENCE point=%d inside=%d remaining=%.2f zones=%d",stage,buddy,enemyHoldSeconds.FloatValue-holdElapsed,holdZoneCount);
+    holdHumanPresent=human;holdBuddyPresent=buddy;
+    // Unknown capture geometry pauses both clocks; never fake human presence.
+    if(HoldZonesValid())holdElapsed=HoldAdvance(holdElapsed,now-holdLastFrame,enemies>0,HoldDefendersPresent());holdLastFrame=now;
+    // Living Security humans or bots can defend. Empty/contested points pause.
+    if(!HoldDefendersPresent()||enemies>0||!HoldZonesValid())HoldPause();
     else HoldResume();
     if(holdElapsed>=enemyHoldSeconds.FloatValue){LogMessage("DEFENSE_HOLD_EXPIRED point=%d elapsed=%.3f",stage,holdElapsed);HoldLock();FailStage(true);}
 }

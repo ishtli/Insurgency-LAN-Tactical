@@ -71,7 +71,7 @@ public static class ManagedServer {
         var required=new List<string>();if(p.Enabled("bomber"))required.Add("SuicideBomber");if(p.RequiresPlugin("hud")||p.RequiresPlugin("feedback")||p.RequiresPlugin("stage")||p.RequiresPlugin("botvote")||p.RequiresPlugin("aiperception")||p.RequiresPlugin("tcebehavior")||p.RequiresPlugin("replay"))required.Add("Local Tactical Assist");
         var missing=required.Where(name=>!Regex.IsMatch(listing,@"^\s*\d+\s+\"""+Regex.Escape(name)+@"\""\s+\([^\r\n]+\)\s+by\s",RegexOptions.Multiline)).ToArray();
         if(missing.Length>0)throw new IOException("插件未成功加载："+String.Join("、",missing)+"。本次不启动不完整的辅助规则。");
-        if(p.RequiresPlugin("stage")||p.RequiresPlugin("aiperception")||p.RequiresPlugin("tcebehavior")||p.RequiresPlugin("replay")){var match=Regex.Match(listing,"\\\"Local Tactical Assist\\\"\\s+\\(([^)]+)\\)");Version version;Version minimum=new Version(1,0,9);if(!match.Success||!Version.TryParse(match.Groups[1].Value,out version)||version<minimum)throw new IOException("当前 AI 选项需要 Local Tactical Assist "+minimum+" 或更新版本，请使用本版本启动器及配套 server-plugins。");}
+        if(p.RequiresPlugin("stage")||p.RequiresPlugin("aiperception")||p.RequiresPlugin("tcebehavior")||p.RequiresPlugin("replay")){var match=Regex.Match(listing,"\\\"Local Tactical Assist\\\"\\s+\\(([^)]+)\\)");Version version;Version minimum=new Version(1,1,0);if(!match.Success||!Version.TryParse(match.Groups[1].Value,out version)||version<minimum)throw new IOException("当前 AI 选项需要 Local Tactical Assist "+minimum+" 或更新版本，请使用本版本启动器及配套 server-plugins。");}
     }
     public static void AssertRuntime(SessionProfile profile,string output){
         if(!NeedsTacticalCore(profile))return;

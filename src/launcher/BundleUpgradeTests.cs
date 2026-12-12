@@ -28,7 +28,7 @@ internal static class BundleUpgradeTests {
         File.WriteAllBytes(dest,old);File.WriteAllText(dataDest,"rollback original");failed=false;
         using(var locked=File.Open(dest,FileMode.Open,FileAccess.Read,FileShare.Read)){try{ManagedServer.SyncTacticalPlugin(root,bundle);}catch(IOException){failed=true;}}
         Check(failed&&File.ReadAllBytes(dest).SequenceEqual(old)&&File.ReadAllText(dataDest)=="rollback original","Second-file failure left a mixed installation");
-        string ready="TACTICAL_RUNTIME version=1.0.9 native_navigation=1 pickup_guard=1 posture_gate=1 split_difficulty=1 native_hold=1";ManagedServer.AssertRuntime(profile,ready);
+        string ready="TACTICAL_RUNTIME version=1.1.0 native_navigation=1 pickup_guard=1 posture_gate=1 split_difficulty=1 native_hold=1";ManagedServer.AssertRuntime(profile,ready);
         foreach(string bad in new[]{"Unknown command",ready.Replace("native_navigation=1","native_navigation=0"),ready.Replace("pickup_guard=1","pickup_guard=0"),ready.Replace("posture_gate=1","posture_gate=0"),ready.Replace("split_difficulty=1","split_difficulty=0"),ready.Replace("native_hold=1","native_hold=0")}){failed=false;try{ManagedServer.AssertRuntime(profile,bad);}catch(RuntimeDependencyException){failed=true;}Check(failed,"Unavailable runtime capability accepted");}
         log.Add("PASS: bundle preflight rejects missing/legacy gamedata; paired upgrade preserves both originals, is idempotent and rolls back a locked second file; runtime capability checks reject disabled navigation or pickup protection. No fixture server executable was run.");
     }

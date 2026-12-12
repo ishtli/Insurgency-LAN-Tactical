@@ -18,7 +18,7 @@ class ProductionPluginChecks {
         string text=Encoding.UTF8.GetString(expanded);
         foreach(string forbidden in new[]{"sm_tactical_test_","QA_TARGET_START","QA_NATIVE_STATE","CHECKPOINT_QA","Tactical_ConsumeRevive","TestWipe","TestFixture","TestNativeEnd","TestHumanDeath","TestAttackAnchor"})
             if(text.Contains(forbidden))throw new Exception("Test or retired medical entry point in production: "+forbidden);
-        foreach(string required in new[]{"HOLD_NATIVE ready", "ENEMY_STAGE_DEPLOY", "minimum_lead_ms=100 committed=1"})
+        foreach(string required in new[]{"HOLD_NATIVE ready", "HOLD_BUDDY_PRESENCE", "守点成功剩余", "敌方控点倒计时", "ENEMY_STAGE_DEPLOY", "minimum_lead_ms=100 committed=1"})
             if(!text.Contains(required))throw new Exception("Required production path missing: "+required);
         Console.WriteLine("PASS: production SMX excludes QA commands and retired medical API; required hold/redeploy/committed-warning paths present");return 0;
     }catch(Exception e){Console.Error.WriteLine(e);return 1;}}

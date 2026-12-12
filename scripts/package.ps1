@@ -1,4 +1,4 @@
-param([string]$Version='1.0.9',[string]$BuildDirectory)
+param([string]$Version='1.1.0',[string]$BuildDirectory)
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'common.ps1')

@@ -1,5 +1,13 @@
 # 更新记录 / Changelog
 
+## 1.1.0 / v1.1.0
+
+- 状态栏分行显示守点成功剩余时间、敌方控点倒计时及各自的暂停原因。
+- 存活友军 Bot 与真人共同参与占点判定：单独守点可推进成功计时，双方争夺时两边暂停，死亡单位不计入。
+- 复盘增加友军和我方在点字段；兼容旧日志。个人复活和真人额度耗尽后的失败重试规则不变。
+- English: separate success/failure HUD clocks and pause reasons; living friendly Bots can defend and contest. Replay retains legacy compatibility.
+- [更新说明](docs/RELEASE_NOTES_1.1.0.md) · [验证记录](docs/VALIDATION_1.1.0.md)
+
 ## 1.0.9 / v1.0.9
 
 - 枪法 0–10、战术 0–6 独立设置，默认 3 / 4；原版枪法 0–3 可搭配增强战术。局内设置投票改为中英双语。

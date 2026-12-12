@@ -18,7 +18,7 @@ void HoldNativeInit(){
     StartPrepSDKCall(SDKCall_Raw);bool found=PrepSDKCall_SetFromConf(data,SDKConf_Signature,"Tactical_CounterWaveFinished");holdFinishCall=EndPrepSDKCall();delete data;
     holdNativeReady=ready&&found&&holdFinishCall!=null;
     if(!holdNativeReady){delete holdThinkHook;delete holdFinishHook;delete holdFinishCall;LogError("HOLD_NATIVE unavailable: checkpoint clock/finish guard");}
-    else LogMessage("HOLD_NATIVE ready: real human control clock and early-finish guard");
+    else LogMessage("HOLD_NATIVE ready: living Security control clock and early-finish guard");
 }
 void HoldNativeReset(){holdRules=Address_Null;holdClockPoint=-1;holdControlSeconds=0.0;holdControlElapsed=0.0;holdControlLast=0.0;holdClockLogAt=0.0;holdControlPresent=false;holdClockFault=false;}
 bool HoldNativeEnabled(){return stageOn!=null&&stageOn.BoolValue&&active&&stage>=0&&GameRules_GetProp("m_iGameState")==4&&GameRules_GetProp("m_bCounterAttack")!=0;}
@@ -39,7 +39,7 @@ void HoldNativeTick(Address rules){
         LogMessage("HOLD_CONTROL_BEGIN point=%d required=%.3f native_remaining=%.3f",stage,holdControlSeconds,nativeEnd-now);
     }
     if(holdClockFault)return;
-    bool controlled=!recovering&&!waitingRetry&&!holdFailureLock&&holdPoint==stage&&HoldZonesValid()&&holdHumanPresent&&!holdEnemyPresent;
+    bool controlled=!recovering&&!waitingRetry&&!holdFailureLock&&holdPoint==stage&&HoldZonesValid()&&HoldDefendersPresent()&&!holdEnemyPresent;
     float delta=now-holdControlLast;if(delta<0.0)delta=0.0;
     // Attribute the interval to the occupancy measured at its beginning.
     if(holdControlPresent)holdControlElapsed+=delta;
@@ -51,8 +51,8 @@ void HoldNativeTick(Address rules){
     float displayNow=GameRules_GetProp("m_bTimerPaused")?GameRules_GetPropFloat("m_flLastPauseTime"):now;
     GameRules_SetPropFloat("m_flRoundStartTime",displayNow-(GameRules_GetPropFloat("m_flRoundLength")-remaining));
     if(changed||now>=holdClockLogAt){
-        holdClockLogAt=now+5.0;char row[256];FormatEx(row,sizeof(row),",\"point\":%d,\"required\":%.3f,\"controlled\":%.3f,\"remaining\":%.3f,\"running\":%d,\"human_inside\":%d,\"enemy_inside\":%d",stage,holdControlSeconds,holdControlElapsed,remaining,controlled,holdHumanPresent,holdEnemyPresent);ReplayRow("defense_control_clock",row);
-        LogMessage("HOLD_CONTROL_CLOCK point=%d controlled=%.3f required=%.3f running=%d human=%d enemy=%d",stage,holdControlElapsed,holdControlSeconds,controlled,holdHumanPresent,holdEnemyPresent);
+        holdClockLogAt=now+5.0;char row[384];FormatEx(row,sizeof(row),",\"point\":%d,\"required\":%.3f,\"controlled\":%.3f,\"remaining\":%.3f,\"running\":%d,\"human_inside\":%d,\"friendly_inside\":%d,\"defenders_inside\":%d,\"enemy_inside\":%d",stage,holdControlSeconds,holdControlElapsed,remaining,controlled,holdHumanPresent,holdBuddyPresent,HoldDefendersPresent(),holdEnemyPresent);ReplayRow("defense_control_clock",row);
+        LogMessage("HOLD_CONTROL_CLOCK point=%d controlled=%.3f required=%.3f running=%d human=%d buddy=%d enemy=%d",stage,holdControlElapsed,holdControlSeconds,controlled,holdHumanPresent,holdBuddyPresent,holdEnemyPresent);
     }
 }
 public MRESReturn HoldNativeThink(Address rules){
