@@ -74,7 +74,7 @@ public sealed partial class LanForm {
     private void RefreshServerPage(){
         if(serverState==null)return;
         var selected=serverSession.Active?serverSession.Profile:profile;
-        serverSummary.Text=String.Format(UiText.T("当前预设：{0}\r\n地图 {1} · 敌方 {2} · 友方 {3} · 总体 / 枪法 {4} · 战术 {5}"),selected.Name,selected.Map,selected.Enemies,selected.FriendlyBots,selected.Difficulty,selected.EffectiveTacticalDifficulty);
+        serverSummary.Text=String.Format(UiText.T("当前预设：{0}\r\n地图 {1} · 敌方 {2} · 友方 {3} · 枪法 {4} · 战术 {5}"),selected.Name,selected.Map,selected.Enemies,selected.FriendlyBots,selected.Difficulty,AiEnhancements.TacticalName(selected.EffectiveTacticalDifficulty));
         string[] stateNames={"已停止","正在启动","运行中","正在停止","异常"};serverState.Text=UiText.T(stateNames[(int)serverSession.State]);
         if(serverSession.State==ServerHostState.Running&&serverSession.QueryFailures>0)serverState.Text=UiText.T("运行中 · 状态查询暂不可用");
         serverState.ForeColor=serverSession.State==ServerHostState.Faulted?Color.Firebrick:serverSession.State==ServerHostState.Running?Accent:Muted;

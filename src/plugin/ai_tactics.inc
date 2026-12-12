@@ -7,7 +7,7 @@ float aiThrowTarget[MAXPLAYERS+1][3],aiThrowAfter[MAXPLAYERS+1],aiThrowStarted[M
 int aiThrowState[MAXPLAYERS+1],aiThrowRef[MAXPLAYERS+1],aiReturnRef[MAXPLAYERS+1];
 float aiEnemyGrenadeRoll[MAXPLAYERS+1];
 ConVar aiFragWeight,aiFlashWeight;
-bool buddyWarningDelivered[MAXPLAYERS+1];int buddyWarningRef[MAXPLAYERS+1];
+bool buddyWarningDelivered[MAXPLAYERS+1];int buddyWarningRef[MAXPLAYERS+1];float buddyWarningDue[MAXPLAYERS+1];
 float aiThrowAim[MAXPLAYERS+1][3],aiThrowWaitAt[MAXPLAYERS+1],aiThrowReadyUntil[MAXPLAYERS+1],aiGunFiredAt[MAXPLAYERS+1];
 float aiThrowFacing[MAXPLAYERS+1][3],aiThrowFaceAt[MAXPLAYERS+1];
 float aiArcUntil[MAXPLAYERS+1],aiArcStart[MAXPLAYERS+1][3],aiArcTarget[MAXPLAYERS+1][3],aiArcAim[MAXPLAYERS+1][3];int aiArcWeapon[MAXPLAYERS+1];bool aiArcValid[MAXPLAYERS+1];
@@ -38,7 +38,7 @@ void AiTacticsInit(){
     aiCounterclear=CreateConVar("sm_tactical_ai_counterclear","1","Actively use owned flash/frag grenades against fresh perceived contacts",0,true,0.0,true,1.0);
     aiCorner=CreateConVar("sm_tactical_ai_corner","1","Geometric pie slicing: short lateral steps, scan pauses and safe return to native navigation",0,true,0.0,true,1.0);
     aiThrowSpeed=CreateConVar("sm_tactical_ai_throw_speed","1000","Read from the subscribed 35AB grenade base",0,true,600.0,true,1200.0);
-    aiFragWeight=CreateConVar("sm_tactical_ai_frag_weight","4","Enemy frag selection weight when both grenades are usable",0,true,0.0,true,10.0);aiFlashWeight=CreateConVar("sm_tactical_ai_flash_weight","3","Enemy flash selection weight; friend behavior is unchanged",0,true,0.0,true,10.0);
+    aiFragWeight=CreateConVar("sm_tactical_ai_frag_weight","2","Enemy frag selection weight when both grenades are usable",0,true,0.0,true,10.0);aiFlashWeight=CreateConVar("sm_tactical_ai_flash_weight","1","Enemy flash selection weight; friend behavior is unchanged",0,true,0.0,true,10.0);
     HookEvent("grenade_thrown",AiGrenadeThrown);
     HookEvent("grenade_detonate",AiGrenadeDetonate);
 }
@@ -99,8 +99,7 @@ int AiFindGrenade(int bot,float distance){
         GetEntityClassname(item,name,sizeof(name));if(StrEqual(name,"weapon_m84"))flash=item;else if(StrEqual(name,"weapon_f1")||StrEqual(name,"weapon_m67"))frag=item;
     }
     if(AiEnemy(bot)){int kind=AiEnemyGrenadeKind(frag!=-1,flash!=-1,distance,aiEnemyGrenadeRoll[bot],aiFragWeight.IntValue,aiFlashWeight.IntValue);return kind==1?frag:(kind==2?flash:-1);}
-    if(flash!=-1&&distance>=260.0&&distance<=1350.0)return flash;
-    return distance>=450.0?frag:-1;
+    int kind=AiBuddyGrenadeKind(frag!=-1,flash!=-1,distance);return kind==1?frag:(kind==2?flash:-1);
 }
 bool AiThrowable(int item){
     if(item<=MaxClients||!IsValidEntity(item))return false;char name[64];GetEntityClassname(item,name,sizeof(name));
@@ -116,6 +115,7 @@ bool AiThrowNeedsGun(int bot){
     float now=GetGameTime();if(now-aiLastDirectHit[bot]<0.6||now<aiAimedUntil[bot])return true;
     if(now>=aiContactUntil[bot])return false;float eyes[3];GetClientEyePosition(bot,eyes);
     bool exposed=!AiTeamProtected(bot,aiContactPos[bot]);
+    if(AiBuddy(bot))return exposed&&(now<aiCoverPressure[bot]||(now-aiLastSightAt[bot]<0.35&&GetVectorDistance(eyes,aiContactPos[bot])<450.0));
     return exposed&&(now<aiCoverPressure[bot]||(now-aiLastSightAt[bot]<0.35&&(GetVectorDistance(eyes,aiContactPos[bot])<550.0||!AiGunCover(bot))));
 }
 int AiThrowTeamLimit(bool friendly,int alive){return friendly||alive<4?1:2;}
@@ -131,8 +131,16 @@ bool AiThrowSlotFree(int bot,bool queued=true){
     return activeThrowers<capacity;
 }
 bool AiAllyNear(int bot,const float target[3]){
-    float safe=AiBuddy(bot)?320.0:200.0;
-    for(int i=1;i<=MaxClients;i++)if(i!=bot&&IsClientInGame(i)&&GetClientTeam(i)==GetClientTeam(bot)&&IsPlayerAlive(i)){float pos[3];GetClientAbsOrigin(i,pos);pos[2]+=24.0;if(GetVectorDistance(pos,target)<safe)return true;}
+    for(int i=1;i<=MaxClients;i++)if(i!=bot&&IsClientInGame(i)&&GetClientTeam(i)==GetClientTeam(bot)&&IsPlayerAlive(i)){
+        float pos[3];GetClientAbsOrigin(i,pos);
+        if(AiBuddy(bot)){
+            // Only the teammate's current body at the landing point matters.
+            // This is collision clearance, not a blast radius or predicted movement.
+            float mins[3],maxs[3];GetClientMins(i,mins);GetClientMaxs(i,maxs);bool overlap=true;
+            for(int a=0;a<3;a++)if(target[a]<pos[a]+mins[a]-8.0||target[a]>pos[a]+maxs[a]+8.0)overlap=false;
+            if(overlap)return true;
+        }else{pos[2]+=24.0;if(GetVectorDistance(pos,target)<200.0)return true;}
+    }
     return false;
 }
 // Solve a normal throw at the Workshop weapon speed. Test the curved path with
@@ -278,10 +286,12 @@ bool AiFinishThrow(int bot,int &buttons,float velocity[3],float angles[3],int &w
             // If no safe alternative remains after priming, keep the last
             // validated outward aim and release; never switch to a gun/drop at feet.
             aiThrowState[bot]=3;aiThrowPhaseAt[bot]=now;
+            if(AiBuddy(bot))ReplayDecision(bot,"buddy_throw_release_commit");
         }else buttons|=IN_ATTACK;
     }else if(now-aiThrowPhaseAt[bot]>1.6&&!AiGrenadePinned(grenade)){
         aiThrowState[bot]=0;int gun=AiBestGun(bot);if(gun>MaxClients)weapon=gun;aiThrowAfter[bot]=now+0.6;aiThrowsAborted++;
     }
+    if(aiThrowState[bot]==3||aiThrowState[bot]==5)AiBuddyWarnRelease(bot,grenade);
     return true;
 }
 bool AiGrenadeCommand(int bot,int &buttons,float velocity[3],float angles[3],int &weapon){
@@ -297,9 +307,9 @@ bool AiGrenadeCommand(int bot,int &buttons,float velocity[3],float angles[3],int
         float eyes[3],hull[3];GetClientEyePosition(bot,eyes);GetClientMaxs(bot,hull);if(hull[2]<42.0)return false;
         float distance=GetVectorDistance(eyes,aiContactPos[bot]);if(distance>1050.0+300.0*tier)return false;
         if((buttons&IN_ATTACK)&&distance<550.0)return false;
-        // Preserve the friendly choice and any already-primed native grenade.
-        // An unprimed enemy flash in hand must not bypass the mixed selection.
-        int grenade=AiThrowable(held)&&AiGrenadeAmmo(bot,held)&&(AiBuddy(bot)||AiGrenadePinned(held))?held:AiFindGrenade(bot,distance);if(grenade==-1){aiThrowNoAmmo++;return false;}
+        // An unprimed native flash must not bypass either team's selection.
+        int grenade=AiThrowable(held)&&AiGrenadeAmmo(bot,held)&&AiGrenadePinned(held)?held:AiFindGrenade(bot,distance);if(grenade==-1){aiThrowNoAmmo++;return false;}
+        if(AiBuddy(bot)&&!AiBuddyWarningAvailable(grenade))return false;
         if(!HasEntProp(grenade,Prop_Send,"m_flNextPrimaryAttack")||!HasEntProp(bot,Prop_Data,"m_flNextAttack"))return false;
         char name[64];GetEntityClassname(grenade,name,sizeof(name));float minimum=StrEqual(name,"weapon_m84")?260.0:450.0;
         float aim[3],landing[3];if(!AiSelectThrow(bot,aiContactPos[bot],landing,aim,minimum))return false;
@@ -308,7 +318,8 @@ bool AiGrenadeCommand(int bot,int &buttons,float velocity[3],float angles[3],int
         int restore=AiThrowable(held)?AiBestGun(bot):held;
         aiThrowTarget[bot]=landing;aiThrowAim[bot]=aim;aiThrowRef[bot]=EntIndexToEntRef(grenade);aiReturnRef[bot]=restore>MaxClients?EntIndexToEntRef(restore):INVALID_ENT_REFERENCE;
         aiThrowStarted[bot]=now;aiThrowPhaseAt[bot]=0.0;aiThrowState[bot]=1;
-        if(AiBuddy(bot))AiBuddyWarningBegin(bot,grenade);phase=1;ReplayDecision(bot,"throw_prepare");aiThrowReadyUntil[bot]=0.0;aiThrowWaitAt[bot]=0.0;
+        if(AiBuddy(bot)){buddyWarningDelivered[bot]=false;buddyWarningRef[bot]=INVALID_ENT_REFERENCE;}
+        phase=1;ReplayDecision(bot,"throw_prepare");aiThrowReadyUntil[bot]=0.0;aiThrowWaitAt[bot]=0.0;
         aiFlankCount[bot]=0;aiFlankPending[bot]=false;aiRushUntil[bot]=0.0;if(aiSliceState[bot]>0)AiSliceEnd(bot,false);
     }
     int grenade=EntRefToEntIndex(aiThrowRef[bot]);
@@ -317,7 +328,6 @@ bool AiGrenadeCommand(int bot,int &buttons,float velocity[3],float angles[3],int
     aiThrowAim[bot]=aim;velocity[0]=0.0;velocity[1]=0.0;buttons&=~(IN_ATTACK|IN_ATTACK2|IN_RELOAD|IN_JUMP|IN_SPEED|IN_RUN);weapon=GetEntPropEnt(bot,Prop_Send,"m_hActiveWeapon")==grenade?0:grenade;
     bool aligned=AiTurnTo(bot,angles,aim,300.0);
     if(GetEntPropEnt(bot,Prop_Send,"m_hActiveWeapon")==grenade&&aligned&&GetEntPropFloat(grenade,Prop_Send,"m_flNextPrimaryAttack")<=now&&GetEntPropFloat(bot,Prop_Data,"m_flNextAttack")<=now){
-        if(AiBuddy(bot)&&!AiBuddyWarningGate(bot,grenade))return true;
         aiThrowState[bot]=2;aiThrowPhaseAt[bot]=now;ReplayDecision(bot,"throw_prime");
     }
     return true;
@@ -326,7 +336,7 @@ bool AiNativeGrenadeCommand(int bot,int &buttons,float velocity[3],float angles[
     int held=GetEntPropEnt(bot,Prop_Send,"m_hActiveWeapon");if(!AiThrowable(held))return false;
     // Native throws already primed before our first command/hot reload finish
     // normally and occupy a shared slot. New native draws use the same arbiter.
-    if(AiGrenadePinned(held)){if(AiBuddy(bot)&&!buddyWarningDelivered[bot])AiBuddyWarningBegin(bot,held);return true;}
+    if(AiGrenadePinned(held)){if(AiBuddy(bot)){buttons&=~(IN_ATTACK|IN_ATTACK2);aiThrowRef[bot]=EntIndexToEntRef(held);aiThrowState[bot]=3;aiThrowPhaseAt[bot]=GetGameTime();aiThrowAim[bot]=angles;AiBuddyWarnRelease(bot,held);}return true;}
     if(AiGrenadeCommand(bot,buttons,velocity,angles,weapon))return true;
     int gun=AiBestGun(bot);if(gun<=MaxClients)return false;weapon=gun;buttons&=~(IN_ATTACK|IN_ATTACK2);return true;
 }

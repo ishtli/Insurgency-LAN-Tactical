@@ -12,7 +12,8 @@ int aiProjectileTeam[2049],aiHeardEvents,aiFriendlyBlocked,aiCacheBlocked;
 bool aiQueued;
 int aiVotedTier=-1;
 int aiVotedTactics=-1;
-char aiLabels[11][40]={"Original AB / Easy","Original AB / Normal","Original AB / Hard","Original AB / Brutal","Full tactics / Practice","Full tactics / Relaxed","Full tactics / Standard","Full tactics / Trained","Full tactics / Accurate","Full tactics / Severe","impossible"};
+char aiVoteLabels[11][64]={"原版简单 / AB Easy","原版普通 / AB Normal","原版困难 / AB Hard","原版极难 / AB Brutal","宽容 / Practice","轻压 / Relaxed","标准 / Standard","熟练 / Trained","精准 / Accurate","高压 / Severe","impossible"};
+char aiLabels[11][40]={"Original AB / Easy","Original AB / Normal","Original AB / Hard","Original AB / Brutal","Practice","Relaxed","Standard","Trained","Accurate","Severe","impossible"};
 char aiNames[][64]={
     "bot_vis_fov_attack_base","bot_vis_fov_idle_base","bot_silhouette_readtime_fuzzy","bot_silhouette_readtime_dark",
     "bot_hearing_grenade_hearing_range","bot_hearing_silenced_weapon_sound_reduction",
@@ -34,8 +35,8 @@ void AiInit(){
     AiBuddyNativeInit();
     AiPostureNativeInit();
     aiOn=CreateConVar("sm_tactical_ai","0","Bounded AI perception and response presets",0,true,0.0,true,1.0);
-    aiTier=CreateConVar("sm_tactical_ai_preset","6","Overall/shooting difficulty: original AB 0-3; enhanced 4-10; changing this resets tactical override",0,true,0.0,true,10.0);aiTier.SetBounds(ConVarBound_Lower,true,0.0);aiTier.SetBounds(ConVarBound_Upper,true,10.0);
-    aiTacticalTier=CreateConVar("sm_tactical_ai_tactics","-1","Tactical execution tier: -1 follows overall; explicit enhanced 4-10 may only raise tactics",0,true,-1.0,true,10.0);
+    aiTier=CreateConVar("sm_tactical_ai_preset","3","Shooting difficulty: original AB 0-3; enhanced 4-10; independent of tactical tier",0,true,0.0,true,10.0);aiTier.SetBounds(ConVarBound_Lower,true,0.0);aiTier.SetBounds(ConVarBound_Upper,true,10.0);
+    aiTacticalTier=CreateConVar("sm_tactical_ai_tactics","8","Tactical execution tier: -1 follows overall; internal 4-10 displayed as independent 0-6",0,true,-1.0,true,10.0);
     aiLayer=CreateConVar("sm_tactical_ai_layer","0");aiOriginalTheater=CreateConVar("sm_tactical_ai_original_theater","");aiBaseSupply=CreateConVar("sm_tactical_ai_supply_base","18");aiEnhancedSupply=CreateConVar("sm_tactical_ai_supply_enhanced","32");aiPlayerSupply=CreateConVar("sm_tactical_ai_supply_player","25");
     aiSourceIdle=CreateConVar("sm_tactical_ai_source_idle","180","Bounded Workshop source value",0,true,160.0,true,180.0);aiSourceHearing=CreateConVar("sm_tactical_ai_source_hearing","4000","Bounded Workshop source value",0,true,3200.0,true,4000.0);aiSourceRadio=CreateConVar("sm_tactical_ai_source_radio","3200","Bounded Workshop source value",0,true,2300.0,true,3200.0);aiSourceReaction=CreateConVar("sm_tactical_ai_source_reaction","0.4","Workshop attack delay base; separate native multipliers apply",0,true,0.35,true,0.50);aiSourceAimSpeed=CreateConVar("sm_tactical_ai_source_aimspeed","1000","Bounded Workshop source value",0,true,945.0,true,1000.0);
     aiVision=CreateConVar("sm_tactical_ai_vision","1");aiHearing=CreateConVar("sm_tactical_ai_hearing","1");aiCommunication=CreateConVar("sm_tactical_ai_communication","1");aiReaction=CreateConVar("sm_tactical_ai_reaction","1");aiAim=CreateConVar("sm_tactical_ai_aim","1");
@@ -49,6 +50,7 @@ void AiInit(){
     AiTacticsInit();RegAdminCmd("sm_tactical_ai_status",AiStatus,ADMFLAG_ROOT,"Report effective local AI configuration");
     #if defined LOCAL_LAN_TESTING
     RegServerCmd("sm_tactical_test_ai",AiQa);
+    RegServerCmd("sm_tactical_test_checkpoint",CheckpointQa);
     RegServerCmd("sm_tactical_test_target",AiQaTarget);
     #endif
 }
@@ -65,7 +67,7 @@ void AiRestore(){
     if(aiNative[0]!=null)aiNative[0].SetBounds(ConVarBound_Upper,aiFovBounded,aiFovOriginalBound);
 }
 void AiSet(const char[] name,float value){for(int i=0;i<sizeof(aiNames);i++)if(StrEqual(aiNames[i],name)){aiNative[i].SetFloat(value,false,false);return;}}
-public void AiChanged(ConVar c,const char[] oldValue,const char[] newValue){if(c==aiTier&&aiTacticalTier!=null)aiTacticalTier.IntValue=-1;if(!aiQueued){aiQueued=true;RequestFrame(AiDeferred);}}
+public void AiChanged(ConVar c,const char[] oldValue,const char[] newValue){if(!aiQueued){aiQueued=true;RequestFrame(AiDeferred);}}
 public void AiDeferred(any unused){aiQueued=false;AiApply();}
 void AiApply(){
     AiRestore();int level=aiTier.IntValue,tactics=AiTacticalDifficulty();FindConVar("ins_bot_difficulty").IntValue=level>3?3:level;float tier=AiBaseTier(level),elite=tier,soft=AiGunSoftness(level),sense=AiTacticsTier(tactics);bool enhanced=tactics>=4;
@@ -74,13 +76,13 @@ void AiApply(){
         if(aiHearing.BoolValue){AiSet("bot_hearing_grenade_hearing_range",3200.0+(aiSourceHearing.FloatValue-3200.0)*sense);}
         if(aiCommunication.BoolValue){AiSet("ins_bot_radio_range",2300.0+(aiSourceRadio.FloatValue-2300.0)*sense);AiSet("ins_bot_radio_range_blocked_fraction",0.35);AiSet("ins_bot_enemy_seen_notify_distance",800.0+1200.0*sense);AiSet("ins_bot_friendly_death_hearing_distance",150.0+150.0*sense);}
         if(aiReaction.BoolValue&&level>=4){
-            AiSet("bot_attackdelay_base",AiResponseShotBase(tier,aiSourceReaction.FloatValue)-0.13*elite+0.30*soft);
+            AiSet("bot_attackdelay_base",AiResponseShotBase(tier,aiSourceReaction.FloatValue)-0.13*elite+0.30*(soft>0.666667?0.666667:soft));
             AiSet("bot_attackdelay_frac_difficulty_impossible",0.60);AiSet("bot_attackdelay_frac_hipfirerange",1.0-0.35*tier-0.15*elite);AiSet("bot_attackdelay_frac_desiredrange",1.0-0.15*elite);
             AiSet("bot_attackdelay_frac_maxrange",1.50);AiSet("bot_attackdelay_frac_outofrange",3.0);AiSet("bot_attackdelay_frac_outsidefov",2.0);
             AiSet("bot_attack_retarget_maxtime",0.55-0.35*tier-0.10*elite);AiSet("bot_attack_retarget_mintime",0.35-0.25*tier-0.05*elite);AiSet("bot_attack_burst_maxtime",0.9+0.35*tier+0.25*elite);AiSet("ins_bot_suppressing_fire_duration",2.2+0.8*tier+elite);
         }
         if(aiAim.BoolValue&&level>=4){AiSet("bot_aim_angularvelocity_base",945.0+(aiSourceAimSpeed.FloatValue-945.0)*tier+200.0*elite);AiSet("bot_aim_aimtracking_base",AiResponseTracking(tier)-0.14*elite);AiSet("bot_aim_attack_aimtolerance_frac_normal",0.98-0.06*tier-0.04*elite);AiSet("bot_recoil_multiplier",0.795-0.015*tier-0.08*elite);
-            AiSet("bot_targeting_noise_x_base",48.0-28.0*tier-14.0*elite+24.0*soft);AiSet("bot_targeting_noise_y_base",48.0-28.0*tier-14.0*elite+24.0*soft);AiSet("bot_targeting_noise_z_base",64.0-36.0*tier-18.0*elite);AiSet("bot_targeting_noise_x_base_solo",14.0-6.0*tier-5.0*elite+12.0*soft);AiSet("bot_targeting_noise_y_base_solo",14.0-6.0*tier-5.0*elite+12.0*soft);AiSet("bot_targeting_noise_z_base_solo",18.0-6.0*tier-7.0*elite);if(elite>0.0){AiSet("bot_targeting_noise_x_frac_maxrange",2.0-1.25*elite);AiSet("bot_targeting_noise_y_frac_maxrange",2.0-1.25*elite);AiSet("bot_targeting_noise_z_frac_maxrange",2.0-1.25*elite);}
+            float accuracy=AiAccuracyTier(level),accuracySoft=AiAccuracySoftness(level);AiSet("bot_targeting_noise_x_base",48.0-42.0*accuracy+24.0*accuracySoft);AiSet("bot_targeting_noise_y_base",48.0-42.0*accuracy+24.0*accuracySoft);AiSet("bot_targeting_noise_z_base",64.0-54.0*accuracy);AiSet("bot_targeting_noise_x_base_solo",14.0-11.0*accuracy+12.0*accuracySoft);AiSet("bot_targeting_noise_y_base_solo",14.0-11.0*accuracy+12.0*accuracySoft);AiSet("bot_targeting_noise_z_base_solo",18.0-13.0*accuracy);if(accuracy>0.0){AiSet("bot_targeting_noise_x_frac_maxrange",2.0-1.25*accuracy);AiSet("bot_targeting_noise_y_frac_maxrange",2.0-1.25*accuracy);AiSet("bot_targeting_noise_z_frac_maxrange",2.0-1.25*accuracy);}
         }
     }
     if(aiTce.BoolValue&&enhanced){AiSet("ins_bot_attack_reload_ratio",aiReload.FloatValue/100.0);AiSet("ins_bot_retreat_to_cover_range",300.0+100.0*sense);
@@ -94,16 +96,16 @@ bool AiWriteVote(int level,int tactics){
     char owner[PLATFORM_MAX_PATH],path[PLATFORM_MAX_PATH],marker[64],theater[128];BuildPath(Path_SM,owner,sizeof(owner),"../../custom/zz_codex_lan/owner.txt");File check=OpenFile(owner,"r");if(check==null)return false;check.ReadLine(marker,sizeof(marker));delete check;TrimString(marker);if(!StrEqual(marker,"InsurgencyLocalLan-v1"))return false;
     if(tactics>=4&&aiLayer.BoolValue)strcopy(theater,sizeof(theater),"codex_ai");else aiOriginalTheater.GetString(theater,sizeof(theater));
     for(int i=0;theater[i]!=0;i++)if(!IsCharAlpha(theater[i])&&!IsCharNumeric(theater[i])&&theater[i]!='_'&&theater[i]!='.'&&theater[i]!='-')return false;
-    BuildPath(Path_SM,path,sizeof(path),"../../custom/zz_codex_lan/cfg/codex_live_ai.cfg");File file=OpenFile(path,"w");if(file==null)return false;file.WriteLine("// Current room overall and tactical difficulty votes");file.WriteLine("sm_tactical_ai_preset %d",level);file.WriteLine("sm_tactical_ai_tactics %d",tactics);file.WriteLine("ins_bot_difficulty %d",level>3?3:level);file.WriteLine("mp_theater_override \"%s\"",theater);file.WriteLine("mp_supply_token_bot_base %d",tactics>=4?aiEnhancedSupply.IntValue:aiBaseSupply.IntValue);delete file;FindConVar("mp_theater_override").SetString(theater);return true;
+    BuildPath(Path_SM,path,sizeof(path),"../../custom/zz_codex_lan/cfg/codex_live_ai.cfg");File file=OpenFile(path,"w");if(file==null)return false;file.WriteLine("// Current room shooting and tactical difficulty votes");file.WriteLine("sm_tactical_ai_preset %d",level);file.WriteLine("sm_tactical_ai_tactics %d",tactics);file.WriteLine("ins_bot_difficulty %d",level>3?3:level);file.WriteLine("mp_theater_override \"%s\"",theater);file.WriteLine("mp_supply_token_bot_base %d",tactics>=4?aiEnhancedSupply.IntValue:aiBaseSupply.IntValue);delete file;FindConVar("mp_theater_override").SetString(theater);return true;
 }
 void AiVoteDifficulty(int level,bool tacticsOnly=false){
-    int overall=tacticsOnly?aiTier.IntValue:level,tactics=tacticsOnly?AiResolveTactics(overall,level):level;
-    if(level<0||level>10||(tacticsOnly&&tactics!=level)){PrintToChatAll("[AI] 战术难度不能低于当前总体难度；原版 0–3 仅支持同步。");return;}
+    int overall=tacticsOnly?aiTier.IntValue:level,tactics=tacticsOnly?AiResolveTactics(overall,level):AiTacticalDifficulty();
+    if(level<0||level>10||(tacticsOnly&&tactics!=level)){PrintToChatAll("[AI] 难度无效 / Invalid difficulty.");return;}
     bool reload=aiLayer.BoolValue&&((AiTacticalDifficulty()>=4)!=(tactics>=4));
-    if(!AiWriteVote(overall,tactics)){PrintToChatAll("[AI] 本局配置写入失败，未切换难度。请退出本局重新开服。");return;}
+    if(!AiWriteVote(overall,tactics)){PrintToChatAll("[AI] 配置写入失败，难度未变 / Save failed; difficulty unchanged. Restart the room.");return;}
     aiVotedTier=overall;aiVotedTactics=tactics;AiKeepVote();AiApply();ReplayConfig();
-    PrintToChatAll("[投票通过] AI 总体 / 枪法 %d，战术 %d。",overall,tactics);
-    if(reload){PrintToChatAll("[AI] 原版 / 加强配装切换，2 秒后重新开始当前地图。");CreateTimer(2.0,AiReloadMap,_,TIMER_FLAG_NO_MAPCHANGE);}
+    PrintToChatAll("[通过 / Passed] 枪法 / Shooting %d, 战术 / Tactics %d.",overall,tactics-4);
+    if(reload){PrintToChatAll("[AI] 配装切换 / Loadout changed: 2 秒后重载 / map reload in 2s.");CreateTimer(2.0,AiReloadMap,_,TIMER_FLAG_NO_MAPCHANGE);}
 }
 public Action AiReloadMap(Handle timer){char map[128];GetCurrentMap(map,sizeof(map));ServerCommand("changelevel %s checkpoint",map);return Plugin_Stop;}
 public Action AiStatus(int client,int args){
@@ -176,6 +178,7 @@ public Action OnPlayerRunCmd(int client,int &buttons,int &impulse,float velocity
     if(AiQaFightInput(client,buttons,velocity,angles,weapon))return Plugin_Changed;
     if(AiPostureQaInput(client,buttons,velocity))return Plugin_Changed;
     if(AiBuddyQaInput(client,buttons,velocity,angles))return Plugin_Changed;
+    if(CheckpointQaCommand(client,buttons,velocity))return Plugin_Changed;
     if(AiQaTargetCommand(client,buttons,velocity,angles,weapon))return Plugin_Changed;
     #endif
     aiGunOwned[client]=false;

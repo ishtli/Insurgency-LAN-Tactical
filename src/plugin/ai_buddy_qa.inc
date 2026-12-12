@@ -202,7 +202,7 @@ void AiBuddyQaContracts(){
         AiBuddyCoverFire(bot,fireButtons,vel,angles,owner);float afterX,afterY;AiSliceWishWorld(angles[1],vel[0],vel[1],afterX,afterY);
         AiQaCheck(FloatAbs(afterX-wx)<0.1&&FloatAbs(afterY-wy)<0.1,"gun-cover turning preserves the world movement vector",failed);
     }else AiQaCheck(false,"squad contract has leader",failed);
-    int grenade=AiFindGrenade(bot,700.0);if(grenade>MaxClients){AiBuddyWarningBegin(bot,grenade);AiQaCheck(!AiBuddyWarningGate(bot,grenade),"warning cannot release immediately",failed);buddyWarnAt[bot]=GetGameTime()-0.81;AiQaCheck(AiBuddyWarningGate(bot,grenade),"available stock voice permits release after lead time",failed);buddyWarningDelivered[bot]=false;AiQaCheck(!AiBuddyWarningGate(bot,grenade),"missing warning blocks release despite elapsed time",failed);}else AiQaCheck(false,"friend grenade inventory",failed);
+    int grenade=AiFindGrenade(bot,700.0);if(grenade>MaxClients){AiQaCheck(AiBuddyWarningAvailable(grenade),"stock voice available before planning",failed);AiQaCheck(!AiBuddyWarningReady(0.099,true)&&AiBuddyWarningReady(0.10,true)&&!AiBuddyWarningReady(1.0,false),"actual release lead requires a delivered warning",failed);}else AiQaCheck(false,"friend grenade inventory",failed);
     for(int i=0;i<4;i++)AiQaCheck(buddyVoiceReady[i],"stock warning asset resolves in server filesystem",failed);
     int buttons=IN_DUCK;AiCoverReset(bot);int stance=AiStance(bot);AiSetDesiredStance(bot,2);AiPostureCommand(bot,buttons);AiQaCheck(AiStance(bot,true)!=2&&AiStance(bot)==stance,"32-bit prone request rejected without modifying current stance",failed);
     PrintToServer("AI_QA_BUDDY_CONTRACT_RESULT failed=%d",failed);
@@ -232,7 +232,7 @@ public Action AiBuddyQaThrowBegin(Handle timer){
     if(!found){buddyQaThrowUntil=0.0;PrintToServer("AI_QA_BUDDY_THROW no safe real arc");return Plugin_Stop;}
     int grenade=AiFindGrenade(bot,700.0),gun=AiBestGun(bot);if(grenade<=MaxClients||gun<=MaxClients){buddyQaThrowUntil=0.0;return Plugin_Stop;}
     aiThrowTarget[bot]=landing;aiThrowAim[bot]=aim;aiThrowRef[bot]=EntIndexToEntRef(grenade);aiReturnRef[bot]=EntIndexToEntRef(gun);aiThrowStarted[bot]=GetGameTime();aiThrowPhaseAt[bot]=0.0;aiThrowState[bot]=1;
-    buddyQaThrowBot=bot;buddyQaThrowBase=aiThrowsConfirmed;buddyQaWarnBase=buddyWarnings;buddyQaThrowUntil=GetGameTime()+8.0;AiBuddyWarningBegin(bot,grenade);
+    buddyQaThrowBot=bot;buddyQaThrowBase=aiThrowsConfirmed;buddyQaWarnBase=buddyWarnings;buddyQaThrowUntil=GetGameTime()+8.0;buddyWarningDelivered[bot]=false;buddyWarningRef[bot]=INVALID_ENT_REFERENCE;
     CreateTimer(8.0,AiBuddyQaThrowEnd,_,TIMER_FLAG_NO_MAPCHANGE);PrintToServer("AI_QA_BUDDY_THROW_START bot=%d native_state=%d",bot,GameRules_GetProp("m_iGameState"));
     CreateTimer(1.8,AiBuddyQaThrowInspect,GetClientUserId(bot),TIMER_FLAG_NO_MAPCHANGE);
     CreateTimer(2.5,AiBuddyQaThrowInspect,GetClientUserId(bot),TIMER_FLAG_NO_MAPCHANGE);
@@ -242,6 +242,7 @@ public Action AiBuddyQaThrowBegin(Handle timer){
 public Action AiBuddyQaThrowInspect(Handle timer,any userid){
     int bot=GetClientOfUserId(userid);if(bot==0)return Plugin_Stop;int item=GetEntPropEnt(bot,Prop_Send,"m_hActiveWeapon");
     LogMessage("AI_QA_THROW_NATIVE_SWITCH blocked=%d",aiThrowSwitchBlocks);
+    if(item>MaxClients&&HasEntProp(item,Prop_Send,"m_fThrowTime"))LogMessage("AI_QA_THROW_DEADLINE phase=%d remaining=%.3f",aiThrowState[bot],GetEntPropFloat(item,Prop_Send,"m_fThrowTime")-GetGameTime());
     LogMessage("AI_QA_BUDDY_THROW_DETAIL phase=%d ready_in=%.3f weapon_in=%.3f pin=%d posture=%d/%d native_state=%d can_throw=%d",aiThrowState[bot],GetEntPropFloat(bot,Prop_Data,"m_flNextAttack")-GetGameTime(),item>MaxClients?GetEntPropFloat(item,Prop_Send,"m_flNextPrimaryAttack")-GetGameTime():-1.0,AiGrenadePinned(item),AiStance(bot),AiStance(bot,true),GameRules_GetProp("m_iGameState"),AiBuddyCanThrow(bot));return Plugin_Stop;
 }
 public Action AiBuddyQaThrowEnd(Handle timer){
@@ -250,8 +251,8 @@ public Action AiBuddyQaThrowEnd(Handle timer){
 void AiBuddyQaGeometry(){
     int leader;for(int i=1;i<=MaxClients;i++)if(Human(i)&&IsFakeClient(i)&&IsPlayerAlive(i))leader=i;if(leader==0)return;
     float feet[3],mins[3],maxs[3];GetClientAbsOrigin(leader,feet);GetClientMins(leader,mins);GetClientMaxs(leader,maxs);
-    PrintToServer("AI_QA_GEOMETRY feet=%.2f %.2f %.2f mins=%.0f %.0f %.0f maxs=%.0f %.0f %.0f flags=%d stance=%d",feet[0],feet[1],feet[2],mins[0],mins[1],mins[2],maxs[0],maxs[1],maxs[2],GetEntityFlags(leader),GetEntProp(leader,Prop_Send,"m_iCurrentStance"));
-    PrintToServer("AI_QA_STANCE current=%d desired=%d last=%d offset_current=%d offset_desired=%d",GetEntProp(leader,Prop_Send,"m_iCurrentStance"),GetEntProp(leader,Prop_Send,"m_iDesiredStance"),GetEntProp(leader,Prop_Send,"m_iLastStance"),GetEntSendPropOffs(leader,"m_iCurrentStance"),GetEntSendPropOffs(leader,"m_iDesiredStance"));
+    PrintToServer("AI_QA_GEOMETRY feet=%.2f %.2f %.2f mins=%.0f %.0f %.0f maxs=%.0f %.0f %.0f flags=%d stance=%d",feet[0],feet[1],feet[2],mins[0],mins[1],mins[2],maxs[0],maxs[1],maxs[2],GetEntityFlags(leader),AiStance(leader));
+    PrintToServer("AI_QA_STANCE current=%d desired=%d last=%d offset_current=%d offset_desired=%d",AiStance(leader),AiStance(leader,true),GetEntProp(leader,Prop_Send,"m_iLastStance"),GetEntSendPropOffs(leader,"m_iCurrentStance"),GetEntSendPropOffs(leader,"m_iDesiredStance"));
     PrintToServer("AI_QA_STANCE actual_offset=%d raw_current=%d",GetEntSendPropOffs(leader,"m_iCurrentStance",true),GetEntData(leader,GetEntSendPropOffs(leader,"m_iCurrentStance",true),4));
     for(int n=0;n<8;n++){float angle=float(n)*FLOAT_PI/4.0;for(int length=16;length<=256;length*=4){float goal[3];goal=feet;goal[0]+=Cosine(angle)*float(length);goal[1]+=Sine(angle)*float(length);aiGeometryPlanning=true;bool ok=AiBuddyPath(leader,feet,goal);aiGeometryPlanning=false;PrintToServer("AI_QA_GEOMETRY yaw=%d length=%d clear=%d floor_delta=%.1f reject=%d",n*45,length,ok,goal[2]-feet[2],aiWalkReject);}}
 }

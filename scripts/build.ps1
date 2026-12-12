@@ -50,6 +50,11 @@ if($SelfTest){
     if($LASTEXITCODE -ne 0){throw 'AI balance test build failed'}
     & $balance $pluginRoot (Join-Path $testRun 'ai-balance.txt')
     if($LASTEXITCODE -ne 0){throw 'AI balance checks failed'}
+    $production=Join-Path $repo 'artifacts\ProductionPluginChecks.exe'
+    & $csc /nologo /r:System.IO.Compression.dll ('/out:'+$production) (Join-Path $repo 'tests\ProductionPluginChecks.cs')
+    if($LASTEXITCODE -ne 0){throw 'Production plugin check build failed'}
+    & $production (Join-Path $output 'server-plugins\tactical_assist.smx')
+    if($LASTEXITCODE -ne 0){throw 'Production plugin contains stale/test paths or lacks required features'}
     Write-Output "Self-test results: $testRun"
 }
 Write-Output "Build complete: $output"

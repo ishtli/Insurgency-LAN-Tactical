@@ -4,6 +4,11 @@
 	{
 		"Offsets"
 		{
+                        "Tactical_CounterEndTime"
+                        {
+                                "windows" "1372"
+                                "linux" "1372"
+                        }
                         "Tactical_BumpWeapon"
                         {
                                 "windows" "437"
@@ -129,6 +134,18 @@
 		}
 		"Signatures"
 		{
+                        "Tactical_CheckpointThink"
+                        {
+                                "library" "server"
+                                "linux" "@_ZN20CINSRules_Checkpoint5ThinkEv"
+                                "windows" "\x55\x8B\xEC\x51\x57\x6A\x04\x8B\xF9\xE8\x2A\x2A\x2A\x2A\x84\xC0\x0F\x84\x2A\x2A\x2A\x2A\x80\xBF\xAC\x03\x00\x00\x00"
+                        }
+                        "Tactical_CounterWaveFinished"
+                        {
+                                "library" "server"
+                                "linux" "@_ZN20CINSRules_Checkpoint19CounterWaveFinishedEv"
+                                "windows" "\x55\x8B\xEC\x51\xA1\x2A\x2A\x2A\x2A\x53\x56\x57\x8B\x98\x5C\x07\x00\x00\x8B\xF9\x8B\xB4\x98\x3C\x04\x00\x00"
+                        }
                         "Tactical_ResetStance"
                         {
                                 "library" "server"

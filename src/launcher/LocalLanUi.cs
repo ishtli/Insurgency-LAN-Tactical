@@ -43,7 +43,7 @@ public sealed partial class LanForm : Form {
         install=gameInstall;content=scanned;dataDir=storage??Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"presets");ProfileStore.MigrateReadableNames(dataDir);
         profile=initialProfile==null?SessionProfile.CreateMain(true):initialProfile.Clone();
         string mainPreset=Path.Combine(dataDir,ProfileStore.FileName(SessionProfile.MainName));if(File.Exists(mainPreset)){string text=File.ReadAllText(mainPreset);if(PresetScopes.Kind(text).Length==0)profile=ProfileStore.Decode(text);else OpeningPresetStore.Decode(text).Apply(profile);}
-        Text="Insurgency LAN Tactical 1.0.8 · 叛乱局域网战术版 · AI 0–10";ClientSize=new Size(1000,810);
+        Text="Insurgency LAN Tactical 1.0.9 · 叛乱局域网战术版 · AI 0–10";ClientSize=new Size(1000,810);
         FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
         Font=new Font("Microsoft YaHei UI",9.5F);ForeColor=Ink;BackColor=Color.FromArgb(244,247,246);
         AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
@@ -106,8 +106,8 @@ public sealed partial class LanForm : Form {
         L(p,"Checkpoint 地图",18,178,700,24);mapBox=C(p,18,205,728,"map");B(p,"刷新下载",758,203,158,32,RefreshContent);
         L(p,"人数快速配置",18,250,218,24);playerBox=C(p,18,277,218,"playerPreset");playerBox.DropDownWidth=320;playerBox.Items.Add("自定义（保持当前人数）");playerBox.Items.AddRange(PlayPreset.All);
         L(p,"敌方 bot",254,250,82,24);enemyCount=C(p,254,277,82,"enemyCount");foreach(int n in SessionProfile.EnemyChoices)enemyCount.Items.Add(n);
-        L(p,"总体难度 / 枪法",354,250,190,24);difficultyBox=C(p,354,277,190,"aiDifficulty");difficultyBox.DropDownWidth=245;difficultyBox.Items.AddRange(AiEnhancements.Names);
-        L(p,"战术难度",562,250,96,24);tacticsBox=C(p,562,277,96,"aiTactics");
+        L(p,"枪法难度（0–10）",354,250,190,24);difficultyBox=C(p,354,277,190,"aiDifficulty");difficultyBox.DropDownWidth=245;difficultyBox.Items.AddRange(AiEnhancements.Names);
+        L(p,"战术（0–6）",562,250,108,24);tacticsBox=C(p,562,277,108,"aiTactics");tacticsBox.DropDownWidth=190;tacticsBox.Format+=(sender,e)=>{if(e.ListItem is int)e.Value=AiEnhancements.TacticalName((int)e.ListItem);};
         L(p,"友方 AI（0–2）",676,250,100,24);friendlyCount=N(p,676,277,100,0,SessionProfile.MaxFriendlyBots,"friendlyBots");
         L(p,"整图最多轮数",794,250,122,24);maxRounds=N(p,794,277,122,1,100,"attemptRounds");
         BuildStageSection(p);
@@ -125,11 +125,11 @@ public sealed partial class LanForm : Form {
         enemyCount.SelectedIndexChanged+=(s,e)=>{if(!binding&&!settingQuick)playerBox.SelectedIndex=0;UpdateStatus();};friendlyCount.ValueChanged+=(s,e)=>{if(!binding&&!settingQuick)playerBox.SelectedIndex=0;};
         mapBox.SelectedIndexChanged+=(s,e)=>UpdateStatus();
         foreach(var c in new Control[]{friendlyCount,maxRounds})((NumericUpDown)c).ValueChanged+=(s,e)=>UpdateStatus();
-        difficultyBox.SelectedIndexChanged+=(s,e)=>{if(binding)return;profile.Difficulty=difficultyBox.SelectedIndex;profile.TacticalDifficulty=null;BindTacticalChoices();UpdateStatus();};
-        difficultyBox.SelectionChangeCommitted+=(s,e)=>{if(binding)return;profile.Difficulty=difficultyBox.SelectedIndex;profile.TacticalDifficulty=null;BindTacticalChoices();UpdateStatus();};
+        difficultyBox.SelectedIndexChanged+=(s,e)=>{if(binding)return;profile.Difficulty=difficultyBox.SelectedIndex;UpdateStatus();};
+        difficultyBox.SelectionChangeCommitted+=(s,e)=>{if(binding)return;profile.Difficulty=difficultyBox.SelectedIndex;UpdateStatus();};
         tacticsBox.SelectedIndexChanged+=(s,e)=>{if(!binding)UpdateStatus();};friendlyFire.CheckedChanged+=(s,e)=>UpdateStatus();
     }
-    private void BindTacticalChoices(){bool previous=binding;binding=true;try{int selected=profile.EffectiveTacticalDifficulty;tacticsBox.Items.Clear();foreach(int level in AiEnhancements.TacticalChoices(profile.Difficulty))tacticsBox.Items.Add(level);tacticsBox.SelectedItem=selected;}finally{binding=previous;}}
+    private void BindTacticalChoices(){bool previous=binding;binding=true;try{int selected=Math.Max(4,profile.EffectiveTacticalDifficulty);profile.TacticalDifficulty=selected;tacticsBox.Items.Clear();foreach(int level in AiEnhancements.TacticalChoices(profile.Difficulty))tacticsBox.Items.Add(level);tacticsBox.SelectedItem=selected;}finally{binding=previous;}}
     private void BuildStageSection(Control parent){
         stageSection=new GroupBox{Text="复活点与重试设置",Name="stageSettings",Left=18,Top=312,Width=898,Height=100,Padding=new Padding(12,0,12,8),Anchor=AnchorStyles.Left|AnchorStyles.Top|AnchorStyles.Right};parent.Controls.Add(stageSection);
         stageTable=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=2,Margin=Padding.Empty,Padding=Padding.Empty};stageTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));stageTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));stageSection.Controls.Add(stageTable);
@@ -137,7 +137,7 @@ public sealed partial class LanForm : Form {
         AddStagePair(spec,row++,"lives","开局额外复活次数","首次部署免费；0 表示没有额外复活。","retryBonus","每次失败重试增加","重试时增加并补满每人额度。");
         var mode=new TableLayoutPanel{AutoSize=true,Dock=DockStyle.Fill,ColumnCount=3,Margin=new Padding(8,4,8,4)};mode.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,42));mode.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,112));mode.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,58));
         var fixedBox=new CheckBox{Text="固定每阶段兜底次数",Name="stage_carryFixed",AutoSize=true,Anchor=AnchorStyles.Left,Margin=new Padding(0,4,8,4)};stageEditors["carryFixed"]=fixedBox;mode.Controls.Add(fixedBox,0,0);
-        var fixedSpec=spec.Settings.Single(s=>s.Key=="carryLives");var count=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Name="stage_carryLives",Width=104,Anchor=AnchorStyles.Top|AnchorStyles.Right,Margin=new Padding(4)};count.Items.AddRange(fixedSpec.Captions);stageEditors["carryLives"]=count;mode.Controls.Add(count,1,0);
+        var fixedSpec=spec.Settings.Single(s=>s.Key=="carryLives");var count=new LocalizedComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Name="stage_carryLives",Width=104,Anchor=AnchorStyles.Top|AnchorStyles.Right,Margin=new Padding(4)};count.Items.AddRange(fixedSpec.Captions);stageEditors["carryLives"]=count;mode.Controls.Add(count,1,0);
         stageCarryMax=new CheckBox{Text="沿用先前最大复活次数",Name="stage_carryMax",AutoSize=true,Anchor=AnchorStyles.Left,Margin=new Padding(20,4,0,4)};mode.Controls.Add(stageCarryMax,2,0);
         var modeNote=StageNote("新目标补满固定次数，或沿用本图曾分配过的最高额度（含重试增加）；攻转守不补满。",820);mode.Controls.Add(modeNote,0,1);mode.SetColumnSpan(modeNote,3);stageTable.RowStyles.Add(new RowStyle(SizeType.AutoSize));stageTable.Controls.Add(mode,0,row++);stageTable.SetColumnSpan(mode,2);
         fixedBox.CheckedChanged+=(s,e)=>{if(!binding)SetStageMode(fixedBox.Checked);};stageCarryMax.CheckedChanged+=(s,e)=>{if(!binding)SetStageMode(!stageCarryMax.Checked);};count.SelectedIndexChanged+=(s,e)=>{if(!binding&&count.SelectedIndex>=0){profile.Module("stage").Options["carryLives"]=fixedSpec.Values[count.SelectedIndex];UpdateStatus();}};
@@ -182,7 +182,7 @@ public sealed partial class LanForm : Form {
                 else if(s.Kind=="number"){var c=new NumericUpDown{Width=150,Minimum=s.Min,Maximum=s.Max,Anchor=AnchorStyles.Right,Margin=new Padding(4,8,4,4)};c.ValueChanged+=(o,e)=>{if(!binding){profile.Module(id).Options[s.Key]=((int)c.Value).ToString();UpdateStatus();}};editor=c;}
                 else{var c=new LocalizedComboBox{Width=180,DropDownStyle=ComboBoxStyle.DropDownList,Anchor=AnchorStyles.Right,Margin=new Padding(4,8,4,4)};c.Items.AddRange(s.Captions);c.SelectedIndexChanged+=(o,e)=>{if(!binding&&c.SelectedIndex>=0){profile.Module(id).Options[s.Key]=s.Values[c.SelectedIndex];UpdateStatus();}};editor=c;}
                 editor.Name=id+"_"+s.Key;playerEditors[editor.Name]=editor;table.Controls.Add(editor,1,row++);
-                string note=id=="br1loadout"&&s.Key=="supply"?"战术 4–10 档使用此装备预算，默认 32 点。原版战术沿用 18 点；我方装备点数独立设置。":s.Description;
+                string note=id=="br1loadout"&&s.Key=="supply"?"所有战术档位共用此敌方装备预算，默认 32 点；我方装备点数独立设置。":s.Description;
                 var help=StageNote(note,495);table.Controls.Add(help,0,row++);table.SetColumnSpan(help,2);
             }
             if(id=="replay"){var note=StageNote(PlayerOptions.Overview(id),495);table.Controls.Add(note,0,row++);table.SetColumnSpan(note,2);}
@@ -204,7 +204,7 @@ public sealed partial class LanForm : Form {
     }
     private void RefreshSharing(){if(shareAddress==null)return;shareAddress.Items.Clear();foreach(var entry in LanSession.ShareEndpoints(virtualLan!=null&&virtualLan.Checked))shareAddress.Items.Add(entry);if(shareAddress.Items.Count>0)shareAddress.SelectedIndex=0;}
     private void CopyRoom(bool link){ReadControls();var entry=shareAddress.SelectedItem as ShareEndpoint;if(entry==null)throw new IOException("未检测到可分享的网卡地址，请连接局域网或 Tailscale 后刷新网卡。");int port=profile.NeedsServer?ManagedServer.GamePort:27015;string text=link?LanSession.JoinUrl(entry.Address,port):entry.Address+":"+port;Clipboard.SetText(text);status.Text="已复制"+(link?"加入链接":"房间地址")+"："+text;}
-    private void ReadControls(){if(binding)return;profile.Name=profileName.Text.Trim();var map=mapBox.SelectedItem as MapSpec;if(map!=null)profile.Map=map.Token;if(enemyCount.SelectedItem!=null)profile.Enemies=(int)enemyCount.SelectedItem;profile.FriendlyBots=(int)friendlyCount.Value;profile.Difficulty=difficultyBox.SelectedIndex;if(tacticsBox.SelectedItem!=null){int tactical=(int)tacticsBox.SelectedItem;profile.TacticalDifficulty=tactical==profile.Difficulty?(int?)null:tactical;}profile.MaxRounds=(int)maxRounds.Value;profile.FriendlyFire=friendlyFire.Checked;profile.VirtualLan=virtualLan.Checked;}
+    private void ReadControls(){if(binding)return;profile.Name=profileName.Text.Trim();var map=mapBox.SelectedItem as MapSpec;if(map!=null)profile.Map=map.Token;if(enemyCount.SelectedItem!=null)profile.Enemies=(int)enemyCount.SelectedItem;profile.FriendlyBots=(int)friendlyCount.Value;profile.Difficulty=difficultyBox.SelectedIndex;if(tacticsBox.SelectedItem!=null){int tactical=(int)tacticsBox.SelectedItem;profile.TacticalDifficulty=tactical;}profile.MaxRounds=(int)maxRounds.Value;profile.FriendlyFire=friendlyFire.Checked;profile.VirtualLan=virtualLan.Checked;}
     private void BindProfile(){
         PlayerOptions.Normalize(profile);
         binding=true;try{profileName.Text=profile.Name;mapBox.Items.Clear();foreach(var m in MapSpec.Create(content))mapBox.Items.Add(m);int selected=0;for(int i=0;i<mapBox.Items.Count;i++)if(((MapSpec)mapBox.Items[i]).Token==profile.Map)selected=i;

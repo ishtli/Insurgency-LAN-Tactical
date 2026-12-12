@@ -48,15 +48,15 @@ public static class UiTextTests {
                 form.Render(Path.Combine(target,"chinese-network.png"),3);
                 form.Render(Path.Combine(target,"chinese-installer.png"),5);
                 var overall=Walk(form).OfType<ComboBox>().Single(c=>c.Name=="aiDifficulty");var tactics=Walk(form).OfType<ComboBox>().Single(c=>c.Name=="aiTactics");
-                overall.SelectedIndex=4;
-                if(form.Snapshot().EffectiveTacticalDifficulty!=4||!tactics.Items.Cast<int>().SequenceEqual(Enumerable.Range(4,7)))throw new Exception("Overall difficulty did not reset/filter tactics");
+                int priorTactics=form.Snapshot().EffectiveTacticalDifficulty;overall.SelectedIndex=4;
+                if(form.Snapshot().EffectiveTacticalDifficulty!=priorTactics||!tactics.Items.Cast<int>().SequenceEqual(Enumerable.Range(4,7)))throw new Exception("Shooting selection changed independent tactics");
                 tactics.SelectedItem=10;
                 if(form.Snapshot().Difficulty!=4||form.Snapshot().EffectiveTacticalDifficulty!=10)throw new Exception("Raising tactics changed shooting difficulty");
                 overall.SelectedIndex=6;
-                if(form.Snapshot().EffectiveTacticalDifficulty!=6||form.Snapshot().TacticalDifficulty.HasValue)throw new Exception("New overall choice kept a stale tactics override");
+                if(form.Snapshot().EffectiveTacticalDifficulty!=10)throw new Exception("Shooting selection overwrote tactics");
                 overall.SelectedIndex=1;
-                if(form.Snapshot().EffectiveTacticalDifficulty!=1||!tactics.Items.Cast<int>().SequenceEqual(new[]{1,4,5,6,7,8,9,10}))throw new Exception("Native/advanced tactical choices are invalid");
-                overall.SelectedIndex=10;if(tactics.Items.Count!=1||(int)tactics.SelectedItem!=10)throw new Exception("Maximum overall allowed weaker tactics");
+                if(form.Snapshot().EffectiveTacticalDifficulty!=10||!tactics.Items.Cast<int>().SequenceEqual(Enumerable.Range(4,7)))throw new Exception("Independent tactical choices are invalid");
+                overall.SelectedIndex=10;tactics.SelectedItem=4;if(tactics.Items.Count!=7||form.Snapshot().EffectiveTacticalDifficulty!=4||!tactics.Text.StartsWith("0"))throw new Exception("Minimum tactics cannot be chosen independently of maximum shooting");
             }
             UiText.Select("en",false);
             inspect(ReplayAnalysis.Text(new ReplayReview()));
@@ -66,7 +66,7 @@ public static class UiTextTests {
             if(UiText.T("TacticalRehearsal-Main")!="TacticalRehearsal-Main")throw new Exception("Stable preset identity was localized");
             if(untranslated.Count>0){File.WriteAllLines(Path.Combine(target,"untranslated-ui.txt"),untranslated.OrderBy(x=>x),new UTF8Encoding(false));throw new Exception("Untranslated English UI text; see untranslated-ui.txt ("+untranslated.Count+")");}
             log.Add("PASS: all six English tabs, standalone-host controls, visible settings, dependency status, selectors and empty replay summary; switching both ways preserves exact preset JSON, user names and generated AI rules");
-            log.Add("PASS: changing overall resets tactics; raising tactics preserves shooting; lower tactics cannot be selected; bilingual switching preserves an existing mixed-tier preset");
+            log.Add("PASS: shooting 0-10 and tactics 0-6 are independent; bilingual switching preserves mixed tiers and refreshes disabled combo text");
             log.Add("PASS: the language-selector hint uses English in the Chinese UI and Chinese in the English UI, without overlapping the selector");
             log.Add("PASS: prominent install button is above the language selector and opens the installation tab; installer and resource status messages are localized");
         } finally { UiText.Select("zh-CN",false); }

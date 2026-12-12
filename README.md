@@ -2,7 +2,7 @@
 
 [中文说明](#中文说明) · [English](#english) · [下载 / Releases](https://github.com/ishtli/Insurgency-LAN-Tactical/releases)
 
-1.0.8：[本版变化](docs/RELEASE_NOTES_1.0.8.md) · [AI 难度设计](docs/AI_BALANCE.md) · [实际验证与限制](docs/VALIDATION_1.0.8.md)
+1.0.9：[本版变化](docs/RELEASE_NOTES_1.0.9.md) · [AI 难度设计](docs/AI_BALANCE.md) · [实际验证与限制](docs/VALIDATION_1.0.9.md)
 
 ## 中文说明
 
@@ -23,11 +23,11 @@
 
 Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅助插件。以公开版 **35 Angry Bots** 为基础，提供 AI 难度、个人复活、阶段失败重试、状态显示和离线复盘。
 
-**1.0.8：在启动器内检查、安装或修复服务端，支持服务端与工坊资源跨盘存放。** 右上角“安装 / 修复”按钮位于语言选择上方，点击进入同名页面。地图订阅交给游戏和 Steam 管理；“局域网服务器设置”集中显示 LAN / Tailscale 连接信息。保留独立开服、两页预设、枪法／战术难度、中英文切换和离线复盘。
+**1.0.9：枪法 0–10 与战术 0–6 独立选择，局内投票采用中英双语。** 默认枪法 3、战术 4；调整低档瞄准，保留 10 档 `impossible`。友军以破片雷为主，提醒移到实际出手前约 0.1 秒。推进新目标时敌军按原生出生系统重新部署；反攻阶段按真人实际占点时间计时。
 
-发布默认配置：Contact、20 名敌军、2 名友军、总体／枪法 4、战术 7、整图 10 轮；开局 5 次额外复活，新目标沿用本图最高额度，每次失败重试加 1。友军伤害、虚拟局域网兼容与游玩日志默认开启。
+发布默认配置：Contact、20 名敌军、2 名友军、枪法 3、战术 4、整图 10 轮；开局 5 次额外复活，新目标沿用本图最高额度，每次失败重试加 1。友军伤害、虚拟局域网兼容与游玩日志默认开启。
 
-第二页 `Default`：我方 25 点、增强敌方 32 点；**闪光弹 : 手雷 = 3 : 4，子弹伤害 100%，手雷伤害 50%**。点“新建副本”后可编辑。伤害数字框允许输入 0–100；只影响敌方 Bot 对玩家及友军的相应伤害，不改变枪法、反应或射速。投掷比例在两种弹药和安全投掷条件均满足时生效，友军出手策略保持不变。
+第二页 `Default`：我方 25 点、增强敌方 32 点；**闪光弹 : 手雷 = 1 : 2，子弹伤害 100%，手雷伤害 50%**。点“新建副本”后可编辑。伤害数字框允许输入 0–100；只影响敌方 Bot 对玩家及友军的相应伤害，不改变枪法、反应或射速。比例提供 1:1、3:4、4:3、1:2、2:1、1:3、3:1，同时影响敌方配装倾向和出手选择。实际携弹量受点数及携行具限制；友军独立优先破片雷。
 
 **截至本版本，友军 AI 尚未完成，跟随与掩护仍在改进中。**
 
@@ -37,26 +37,27 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 | --- | --- |
 | 开局与预设 | 首页保存、加载、导入、导出只作用于首页选项；第二页玩法配置单独管理，Default 不可覆盖。JSON 含明文名称 |
 | 仅开服 | 不启动游戏；显示进程、地图、真人／队友／敌军人数、内存、服务端 FPS 和运行时间。关闭窗口转到托盘；可停止服务器或稍后启动客户端加入 |
-| 难度 0–3 | 原版 AB 难度 |
-| 难度 4–9 | 共用感知和协作能力，逐档调整瞄准误差、反应、点射间隔、投掷落点与爆炸后推进延迟；4 档为快速探头保留反击窗口 |
+| 枪法 0–3 | 保留原版 AB 射击控制，可同时使用任意增强战术档位 |
+| 枪法 4–9 | 调整瞄准质量，快速开火但低档较不准；旧 4 档瞄准移到新 6，旧 5–7 移到新 7–9 |
 | 难度 10 | `impossible`，以快速而准确的头胸射击与及时反清为调校目标；不宣称已等同某个人类段位 |
-| 独立战术难度 | 选择总体档位时自动同步；右侧可额外上调战术。例：总体 4、战术 10 保留 4 档枪法／反应，使用 10 档投掷精度及爆炸后推进时机。局内投票也分开，两项都写入复盘 |
+| 战术 0–6 | 新手、入门、简单、正常、略好、稍难、高级配合；独立选择投掷精度与爆炸后前压时机，切换枪法不覆盖战术 |
 | 敌人数 | 5 / 10 / 15 / 20 / 25 / 30 / 35，可独立于难度选择 |
 | 个人复活 | 每人独立额度；开局额外复活可选 0–10 次，首次部署免费 |
 | 中途加入 | 新玩家确认职业与装备后直接部署，继承其他真人当前剩余复活次数的最大值；重连保留自身额度。真人与 AI 队友合计最多 4 人，真人加入时优先移除 AI 队友 |
 | 新目标额度 | 固定次数，或沿用本图曾分配的最高额度；攻转守不补满 |
 | 失败重试 | 进攻、守点失败均恢复到该点的进攻开始；按设置增加并补满额度 |
 | 状态显示 | 常驻显示 HP、护甲等级、敌人数、剩余复活及目标进度；只提示击杀 |
-| 守点 | 敌方独占计时默认 180 秒；真人进入点内暂停；归零后失败重试 |
-| 局内投票 | AI 难度、数量、队友增删；房主可免投票冷却 |
+| 守点 | 敌方独占计时默认 180 秒，真人进入暂停，耗尽回到该点进攻。反攻结束计时只累计真人在点内且无敌人争夺的时间；全队死亡、点内无人或仅有友军 Bot 均暂停 |
+| 新目标部署 | 存活敌军经原生出生系统重新部署到当前进攻目标；闲置敌人用原生导航回防，接敌后让位于战斗行为 |
+| 局内投票 | 中英双语：枪法 0–10、战术 0–6、敌人数、队友增删；房主可免投票冷却 |
 | 移动与协同 | 敌军保留有地面和碰撞检查的脱困、爆炸后短时推进；友军用原生导航追随玩家附近的位置，保留卡住后的有限回退。真实接敌时持枪掩护，不主动侧绕突击 |
 | 玩家拾取 | 保留现有主、副武器，按原生规则补充投掷物；配装菜单确认仍允许换装 |
-| 友军 Bot（未完成） | 跟随与掩护优先，分配侧面与后方射界；移动时持枪接敌，玩家持投掷物等道具时掩护来敌方向。路线有自由度，提前避让，窄路缩队让行，不扩大碰撞体。投掷前语音加文字提醒，至少等 0.8 秒才允许拉环 |
+| 友军 Bot（未完成） | 跟随与掩护优先，分配侧面与后方射界；移动时持枪接敌，玩家持投掷物等道具时掩护来敌方向。路线有自由度，提前避让，窄路缩队让行，不扩大碰撞体。原生释放动画确认后，在出手前约 0.1 秒发出语音和文字提醒；以破片雷为主 |
 | 复盘 | 首页勾选记录；保存真人与 Bot 状态、接敌决策、投掷出手和爆炸、实际受击及射击抽样；日志页一键导出同局各分段和摘要 ZIP |
 
 增强 AI 包含听觉、记忆、共享情报、预瞄、投掷、切角、局部侧路和掩体辅助。目视和直视威胁须通过实际射线、烟雾、闪光检查；声音和共享情报保留位置快照，不持续读取躲藏者坐标。未拉环的 Bot 被直视时可切枪；已拉环的投掷保持对视角和武器的控制直至出手。敌方同时准备投掷最多两人，其余持枪或排队；出手即释放名额，等待不消耗投掷冷却。
 
-友军逐 Bot 射击档位随敌方变化：敌 4/5/6 → 友 4，敌 7/8/9/10 → 友 5/6/7/8。友军行为仍以跟随、掩护和保守反清为先；原生 AI cvar 仍是全局设置，映射针对本插件的逐 Bot 控制。友军购买计划先按 25 点预算裁剪，再由原生系统购买，出生后校准个人补给计数；敌方加强配装默认 32 点，设置页只保留这一处敌方点数入口。隔离测试实际读到友军 2 闪光 + 2 破片、总点数 25；敌军数量随原生职业和携行具变化，不承诺所有职业携弹一致。真人仍可手动改装。隔离测试的范围及未完成的真人听感、复杂交战验证见本版验证记录。投掷提醒使用本体 Security 语音，无需额外音效订阅。
+友军逐 Bot 射击档位随敌方变化：敌 4/5/6 → 友 4，敌 7/8/9/10 → 友 5/6/7/8。友军行为仍以跟随、掩护和保守反清为先；原生 AI cvar 仍是全局设置，映射针对本插件的逐 Bot 控制。友军购买计划先按 25 点预算裁剪，再由原生系统购买，出生后校准个人补给计数；敌方加强配装默认 32 点，设置页只保留这一处敌方点数入口。友军购买计划为 3 破片 + 1 闪光、预算 25 点；敌军数量随原生职业和携行具变化，不承诺所有职业携弹一致。真人仍可手动改装。隔离测试的范围及未完成的真人听感、复杂交战验证见本版验证记录。投掷提醒使用本体 Security 语音，无需额外音效订阅。
 
 “玩法设置 / 依赖状态”左侧显示来源与安装状态，点击打开原作者页面；右侧按功能连续滚动。四项工坊与自爆兵固定启用，AI 内部调参不向玩家开放。加载旧预设时会统一必需依赖和隐藏参数，保留公开的玩法设置。
 
@@ -69,9 +70,9 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 
 已有服务端可在安装页选择原目录，修复复用下载、保留配置并备份替换文件。服务端和游戏可以在不同磁盘：首次跨盘开局建立资源缓存，之后复用，Steam 更新后按文件刷新。详见 [安装说明](docs/INSTALL.md)。环境检查验证文件，不替代实际开局验证。
 
-右上角选择 **简体中文 / English**，无需重启启动器；语言选择单独保存，不改变预设或游戏显示设置。英文覆盖启动器页面、选项、提示和新生成的复盘摘要；游戏内 HUD／聊天文本不在本次完整英文化范围内。
+右上角选择 **简体中文 / English**，无需重启启动器；语言选择单独保存，不改变预设或游戏显示设置。英文覆盖启动器页面、选项、提示和新生成的复盘摘要；局内设置投票采用双语；其余 HUD／聊天文本尚未完整英文化。
 
-战术只允许与总体相同或更高。原版 AB 0–3 的原生行为没有独立战术档位，因此这些总体档位提供“同步原版”及额外的 4–10 增强战术。首次跨入增强战术会使用现有 BR/TCE 配装层；局内跨越原版／增强边界会提示并重载当前地图。两项相同时保持旧版对应档位；视听、记忆、协作与安全检查在增强档位均保留，战术上调不会变成实时透墙跟踪。
+枪法 0–10 和战术 0–6 可自由组合。枪法 0–3 仍由本体射击控制，战术 0 也代表增强战术的最低档，并非关闭战术。默认枪法 3 / 战术 4 使用原版枪法与增强感知、协作、掩体和投掷。界面的战术数字是旧 4–10 的重新编号；旧预设保留实际战术强度。
 
 ### 其他外部依赖
 
@@ -111,7 +112,7 @@ Windows 上的 **Insurgency 2014** 本地合作启动器与 SourceMod 战术辅�
 .\scripts\build.ps1 -SelfTest
 # 使用已有 SDK：
 .\scripts\build.ps1 -SourceModScripting 'C:\SDK\sourcemod\scripting' -SelfTest
-.\scripts\package.ps1 -Version 1.0.8
+.\scripts\package.ps1 -Version 1.0.9
 ```
 
 输出在 `dist/`：完整 Windows ZIP 与 `SHA256SUMS.txt`。只上传这些公开成品；不要上传自己的 `presets/`、`server-path.txt`、实战日志、服务端目录、RCON 配置或游戏资源。源码授权文件与对应 SourcePawn 源码随包提供。
@@ -143,30 +144,30 @@ The ZIP does not redistribute game or Workshop assets. This project has no separ
 
 ### Project and features
 
-**Insurgency LAN Tactical 1.0.8** is a Windows launcher and SourceMod gameplay helper for **Insurgency (2014), Steam App 222880**. It builds on the public 35 Angry Bots Workshop package. This is not a Sandstorm mod or an exact reproduction of a private server.
+**Insurgency LAN Tactical 1.0.9** is a Windows launcher and SourceMod gameplay helper for **Insurgency (2014), Steam App 222880**. It builds on the public 35 Angry Bots Workshop package. This is not a Sandstorm mod or an exact reproduction of a private server.
 
 The project prioritizes locally tested single-player co-op. A 1–4 player LAN workflow is intended, but multi-client resource distribution and every map's restart/spawn behavior are not fully validated.
 
-New in 1.0.8: **Install / Repair** checks and installs the server inside the launcher, with progress and cancellation. The button above the language selector opens the same tab. Cross-drive Workshop mounts use a reusable cache; **LAN server settings** replaces the map recommendation/sharing page. Retained features include **Server only / Status**, separate opening and gameplay presets, and a read-only gameplay `Default`. Its defaults are friendly supply 25, enhanced enemy supply 32, **flash : frag 3 : 4, bullet damage 100%, frag damage 50%**. Create a copy to edit; damage inputs accept integers from 0 to 100. The ratio choices are 1:1, 3:4, 4:3, 1:2 and 2:1, applied when both types have ammo and a safe throwing opportunity. Friendly throwing policy stays unchanged. Scaling affects enemy Bot bullets and M67/F1 blasts against security players/Bots only; it does not alter accuracy, reaction, flash effects, rockets, suicide bombers or objectives.
+New in 1.0.9: independent **Shooting 0–10 / Tactics 0–6**, bilingual in-game settings votes, remapped lower-tier aim, committed friendly grenade warnings roughly 0.1 seconds before release, native enemy redeployment at the next objective, and a counterattack clock that counts actual human control. The read-only gameplay `Default` uses friendly supply 25, enhanced enemy supply 32, **flash : frag 1 : 2, bullet damage 100%, frag damage 50%**. Ratios 1:1, 3:4, 4:3, 1:2, 2:1, 1:3 and 3:1 affect both enemy loadout preference and selection. Finite inventory slots are rounded; unavailable types fall back. Friendlies prefer frags independently. Damage percentages accept 0–100 and only scale the specified enemy damage against the security team.
 
 New human arrivals deploy after choosing a class/loadout, inheriting the highest remaining quota among existing humans. Reconnecting identities retain their own quota. Humans plus friendly Bots are capped at four; human arrivals displace Bots. Friendly Bots remain capped at two.
 
-- Checkpoint map selection, saved profiles with readable JSON filenames, load/save/import/export/delete, independent AI difficulty, enemy count and friendly bots. The default profile is `TacticalRehearsal-Main`: Contact, 20 enemies, 2 friendlies, overall/shooting 4, tactics 7, 10 rounds, 5 extra starting lives, carry the highest allowance, and +1 life per retry. Friendly fire, virtual LAN compatibility and logs are on.
-- Original AB levels 0–3; shared perception/teamwork at 4–10 with graded aim, reaction, burst gaps, grenade error and post-blast timing. Level 4 rewards quick peeks but corrects its aim during sustained exposure. **`impossible`** targets strong human-like execution; equivalence to a human skill rank is not established.
-- Separate **Overall / shooting** and **AI tactics** selectors. Choosing overall resets tactics to match; tactics can then be raised independently. Overall 4 / tactics 10 retains tier-4 aim and reaction with tier-10 grenade accuracy and post-blast timing. Native tiers 0–3 offer their matching native behavior or enhanced tactics 4–10. Crossing into enhanced tactics also selects the existing BR/TCE loadout layer. In-room votes retain both values; crossing the native/enhanced boundary reloads the map with a warning.
+- Checkpoint map selection, saved profiles with readable JSON filenames, load/save/import/export/delete, independent AI difficulty, enemy count and friendly bots. The default profile is `TacticalRehearsal-Main`: Contact, 20 enemies, 2 friendlies, shooting 3, tactics 4, 10 rounds, 5 extra starting lives, carry the highest allowance, and +1 life per retry. Friendly fire, virtual LAN compatibility and logs are on.
+- Native AB shooting 0–3 and softer-to-stronger custom shooting 4–10. Accuracy is remapped upward by two grades below 10; reaction is never slower than the former grade-5 floor. **`impossible`** retains the top aim parameters; human skill equivalence is not claimed.
+- Independent **Shooting 0–10** and **Tactics 0–6** selectors and votes. Changing one preserves the other. Native shooting 0–3 can use every enhanced tactical grade without enabling the custom aiming controller. Tactical 0 is the lowest enhanced grade, not an off switch. Old tactical 4–10 is displayed as 0–6 while preserving saved behavior.
 - Individual extra-respawn quotas, opening allowance 0–10, fixed or highest-allocated quota at the next objective.
 - Failed attacks and defenses restart the attack on that objective, add the configured allowance and refill personal quotas. Attack-to-defense preserves remaining lives.
 - Persistent HP, armor tier, enemy count, lives and objective status; kill confirmation only.
 - Enemy-exclusive defense timer, votes, friendly-bot management and safer fallback spawn locations.
 - Collision/ground-checked local recovery for blocked bots, preserving known cover. At most two informed enemies attempt a short post-blast push, with difficulty-dependent delay and aborts for blocked routes or incoming fire.
-- Friendly shooting grades map enemy 4/5/6 to friend 4, then enemy 7/8/9/10 to friend 5/6/7/8. Follow and gun cover take priority. A route corridor permits side lanes and shortcuts; predictive spacing, yielding and bounded backtracking avoid crowding without larger collision hulls. Rear/side sectors retain coverage. New throws require stock voice plus text warning, followed by at least 0.8 seconds before priming.
+- Friendly shooting grades map enemy 4/5/6 to friend 4, then enemy 7/8/9/10 to friend 5/6/7/8. Follow and gun cover take priority. A route corridor permits side lanes and shortcuts; predictive spacing, yielding and bounded backtracking avoid crowding without larger collision hulls. Rear/side sectors retain coverage. Committed throws use stock voice plus text warning about 0.1 seconds before actual release. Friendlies prioritize frags. Landing-point clearance considers current teammate positions, not a blast exclusion radius or future player movement.
 - A home-page logging switch, actor states and AI decision/grenade events, automatic 64 MiB rotation and one ZIP export containing all same-session parts and offline summaries. No automatic uploads.
 
 Friendly and enemy reports stay within their teams. Sight and direct-aim detection honor physical obstruction, smoke and flash; shared positions are snapshots. Unprimed throws can switch to self-defense; primed throws keep command ownership through release. Enemy preparation is queued with two slots, released at actual throw, preserving gun cover without consuming cooldown while waiting.
 
 **Friendly AI remains unfinished; following and cover are still under development.** Ground-loot protection preserves a human player’s current firearms while native grenade pickup remains available. Friendly following combines engine navigation, physically connected points from the leader’s grounded route and reachable nearby positions on the correct floor.
 
-Friendly per-bot shooting follows the grade mapping above; native cvars remain global. Buy plans are clipped to the selected friendly budget before native purchase, then per-client totals are normalized; defaults are 25 for friendlies and 32 for enhanced enemies. Earlier isolated-server inventory checks found two flashes/two frags and 25 supply for friends. Enemy capacity varies by role/carrier. Human players can edit their kits. Follow feel, audible warnings and complex multi-map engagements still require human checks; see the 1.0.5 validation record.
+Friendly per-bot shooting follows the grade mapping above; native cvars remain global. Buy plans are clipped to the selected friendly budget before native purchase, then per-client totals are normalized; defaults are 25 for friendlies and 32 for enhanced enemies. Version 1.0.9 isolated-server inventory checks found three frags/one flash and 25 supply for friends. Enemy capacity varies by role/carrier. Human players can edit their kits. Follow feel, audible warnings and complex multi-map engagements still require human checks; see the 1.0.5 validation record.
 
 The settings tab shows required dependency status/source links on the left and functional sections in one scrollable right pane. Required modules stay enabled; hidden AI knobs are normalized on profile load. Only one enhanced-enemy supply control is exposed.
 
@@ -209,7 +210,7 @@ On Windows with .NET Framework 4.x and PowerShell:
 
 ```powershell
 .\scripts\build.ps1 -SelfTest
-.\scripts\package.ps1 -Version 1.0.8
+.\scripts\package.ps1 -Version 1.0.9
 ```
 
 The build downloads a pinned official SourceMod SDK when no local scripting path is provided. `dist/` contains the complete Windows ZIP and SHA-256 checksum. The release omits personal profiles, server paths, logs, credentials and game/Workshop assets.

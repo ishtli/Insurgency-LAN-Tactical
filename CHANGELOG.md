@@ -1,5 +1,18 @@
 # 更新记录 / Changelog
 
+## 1.0.9 / v1.0.9
+
+- 枪法 0–10、战术 0–6 独立设置，默认 3 / 4；原版枪法 0–3 可搭配增强战术。局内设置投票改为中英双语。
+- 旧枪法 4–7 的瞄准参数移到新 6–9，补充较宽容的 4、5；10 保持 impossible。开火等待不慢于旧 5 档，战术执行不随枪法重排。
+- 友军优先破片，购买计划为 3 破片 + 1 闪光；语音和文字提醒移到已提交的释放动画中，实际出手前约 0.1 秒。落点避让只看队友当前位置。
+- 推进新目标后，存活敌人通过原生出生系统重新部署；闲置敌人使用原生导航回防。
+- 原生反攻结束时钟只累计真人在点内、无敌人争夺的时间；空点、真人死亡与友军单独留点均暂停，敌人全灭不能提前结束。敌方独占 180 秒仍触发该点进攻重试。
+- 闪光 : 破片默认 1:2，增加 1:3、3:1，同时影响敌方配装和出手选择。扩充离线复盘并检查生产二进制不含 QA 入口或退役医疗接口。
+- 保留自定义预设、工坊订阅和显示设置。**友军 AI 尚未完成。**
+- [更新说明](docs/RELEASE_NOTES_1.0.9.md) · [验证记录](docs/VALIDATION_1.0.9.md) · [枪法及开火时机](docs/AI_BALANCE.md)
+
+English: independent Shooting 0–10 / Tactics 0–6 (default 3 / 4), bilingual votes, remapped lower-tier accuracy with the old grade-5 firing-wait floor, committed friendly frag warnings about 0.1 seconds before release, native enemy redeployment and actual-human-control defense timing. Enemy flash:frag defaults to 1:2, with 1:3 and 3:1 added. Extend review and production-binary checks. Preserve profiles and display settings; friendly AI remains unfinished.
+
 ## 1.0.8 / v1.0.8
 
 - 安装／修复集成进启动器，右上方按钮与独立标签页提供环境检查、安装、修复、进度与取消；不再分发独立安装脚本。

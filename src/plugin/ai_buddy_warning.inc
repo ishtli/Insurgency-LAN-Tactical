@@ -31,16 +31,41 @@ void AiBuddyWarningBegin(int bot,int grenade){
         PrintToChat(player,"[友军 %N] %s",bot,caption);listeners++;
     }
     buddyWarnAt[bot]=GetGameTime();buddyWarningDelivered[bot]=true;buddyWarnings++;
-    char row[256];FormatEx(row,sizeof(row),",\"userid\":%d,\"kind\":%d,\"listeners\":%d,\"minimum_lead_ms\":800,\"sound_ready\":1",GetClientUserId(bot),kind,listeners);ReplayRow("buddy_grenade_warning",row);
-    LogMessage("AI_BUDDY_GRENADE_WARNING bot=%d kind=%d listeners=%d minimum_lead_ms=800",bot,kind,listeners);
+    char row[256];FormatEx(row,sizeof(row),",\"userid\":%d,\"kind\":%d,\"listeners\":%d,\"minimum_lead_ms\":100,\"sound_ready\":1,\"committed\":1",GetClientUserId(bot),kind,listeners);ReplayRow("buddy_grenade_warning",row);
+    LogMessage("AI_BUDDY_GRENADE_WARNING bot=%d kind=%d listeners=%d minimum_lead_ms=100 committed=1",bot,kind,listeners);
 }
-bool AiBuddyWarningGate(int bot,int grenade){
-    if(buddyWarningRef[bot]!=EntIndexToEntRef(grenade))AiBuddyWarningBegin(bot,grenade);
-    return AiBuddyWarningReady(GetGameTime()-buddyWarnAt[bot],buddyWarningDelivered[bot]);
+bool AiBuddyWarningAvailable(int grenade){return buddyVoiceReady[AiBuddyWarningKind(grenade)];}
+void AiBuddyWarningFrame(){
+    // Bots submit user commands less often than simulation frames. Read the
+    // committed native throw deadline each frame so the last 100 ms is not missed.
+    for(int bot=1;bot<=MaxClients;bot++)if(AiBuddy(bot)&&IsPlayerAlive(bot)&&!buddyWarningDelivered[bot]&&(aiThrowState[bot]==3||aiThrowState[bot]==5)){
+        int grenade=EntRefToEntIndex(aiThrowRef[bot]);if(grenade>MaxClients&&IsValidEntity(grenade))AiBuddyWarnRelease(bot,grenade);
+    }
+}
+void AiBuddyWarnRelease(int bot,int grenade){
+    if(!AiBuddy(bot)||buddyWarningDelivered[bot]||!HasEntProp(grenade,Prop_Send,"m_fThrowTime"))return;
+    float now=GetGameTime();
+    // BeginGrenadeThrow arms m_fThrowTime; the animation's release event may
+    // shorten it later. Announce one tick into this committed release animation,
+    // rather than reading NextPrimaryAttack (which also includes pin pulling).
+    if(GetEntPropFloat(grenade,Prop_Send,"m_fThrowTime")<=now)return;
+    int ref=EntIndexToEntRef(grenade);
+    if(buddyWarningRef[bot]!=ref){
+        buddyWarningRef[bot]=ref;buddyWarningDue[bot]=now+GetTickInterval();
+        // Recheck present landing-point occupancy at the committed animation,
+        // after the longer draw/pin sequence. No blast radius or future movement.
+        if(!AiThrowLaneFree(bot,aiThrowTarget[bot])){
+            float landing[3],aim[3],report[3];report=aiThrowTarget[bot];aiThrowSafetyRechecks++;
+            if(AiSelectThrow(bot,report,landing,aim,450.0,false)){aiThrowTarget[bot]=landing;aiThrowAim[bot]=aim;ReplayDecision(bot,"buddy_release_reaim");}
+            else ReplayDecision(bot,"buddy_release_keep_outward_aim");
+        }
+        return;
+    }
+    if(now>=buddyWarningDue[bot])AiBuddyWarningBegin(bot,grenade);
 }
 void AiBuddyWarningAudit(int bot){
     float lead=buddyWarningDelivered[bot]?GetGameTime()-buddyWarnAt[bot]:-1.0;
     if(!AiBuddyWarningReady(lead,buddyWarningDelivered[bot])){buddyWarningLate++;LogError("AI_BUDDY_WARNING_LATE bot=%d lead=%.3f; possible pre-existing native primed throw",bot,lead);}
     char row[192];FormatEx(row,sizeof(row),",\"userid\":%d,\"lead_ms\":%.1f,\"warned\":%d",GetClientUserId(bot),lead*1000.0,AiBuddyWarningReady(lead,buddyWarningDelivered[bot]));ReplayRow("buddy_grenade_release",row);
-    buddyWarningDelivered[bot]=false;
+    buddyWarningDelivered[bot]=false;buddyWarningRef[bot]=INVALID_ENT_REFERENCE;buddyWarningDue[bot]=0.0;
 }

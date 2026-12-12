@@ -23,7 +23,7 @@ public static class PlayerOptions {
     public static string Overview(string id){
         if(id=="armory35")return "固定使用 35AB 现代装备。玩家与友军共用我方装备点数，默认 25 点，可在玩法配置中调整；敌军使用独立装备预算。人数与难度在首页选择。";
         if(id=="bomber")return "自爆兵是固定玩法的一部分。其配装和行为由整套规则控制，无需单独调整。";
-        if(AiEnhancements.Ids.Contains(id))return "战术 AI 的必需依赖。视野、听觉、记忆、协作、投掷和补给统一配置，避免单独开关导致冲突。\r\n\r\n首页难度 0–3 使用原版 AB；4–10 使用完整战术体系，本版只重新调整枪法和反应，保留战术能力。敌方 4–6 档对应友军 4 档，7–10 档对应友军 5–8 档。友军优先跟随、看守后方和持枪掩护。";
+        if(AiEnhancements.Ids.Contains(id))return "战术 AI 的必需依赖。视野、听觉、记忆、协作、投掷和补给统一配置，避免单独开关导致冲突。\r\n\r\n首页枪法 0–3 使用原版 AB 枪法，4–10 为增强分档；战术独立选择 0–6，不随枪法变化。敌方 4–6 档对应友军 4 档，7–10 档对应友军 5–8 档。友军优先跟随、看守后方和持枪掩护。";
         if(id=="replay")return "在首页打开“记录游玩日志”即可。记录受击、复活与失败重试、角色状态、AI 决策、投掷出手和爆炸，以及敌方射击抽样。\r\n\r\n打完后到“日志 / 复盘”导出同局复盘包，无需实时监控。";
         return ModuleSpec.Find(id).Description;
     }

@@ -66,3 +66,13 @@ No player names, SteamIDs, IPs, chat, RCON passwords or automatic uploads. Inspe
 投掷取消新增明确原因：`throw_cancel_timeout`、`throw_cancel_missing_item`、`throw_cancel_blocked_arc`、`throw_cancel_policy_or_follow`，与已有的 `throw_cancel_self_defense` 区分。结合 `ai_throw_draw_cancel` 的准备时长和持有物，可以判断是否因换武器、路径安全或自保取消，而不把所有未出手都归为 AI 不积极。
 
 English: follow telemetry distinguishes native navigation, grounded route links and local positioning, with 3D destination coordinates. Use these modes together with positions, elevation, movement and regroup status; sampled distance alone is not proof of successful cover.
+
+## 1.0.9 守点与投掷记录
+
+`defense_control_clock` 记录目标、原生要求时长、已累计真人控制秒数、剩余秒数、是否计时及双方实际在点状态；`defense_control_complete` 记录实际控制时间达标。它与敌方独占 180 秒的失败时钟不同，不能混为同一个倒计时。
+
+`enemy_stage_redeploy` 记录通过原生出生系统重部署的敌人及目标；结合后续角色位置采样检查最终出生位置。`enemy_idle_return_to_objective` 表示下达回防请求，不代表已经抵达。
+
+1.0.9 的复盘界面将内部战术 4–10 显示成 0–6，并按 100 ms 检查已提交投掷的提醒提前量。旧版本仍按旧编号和 800 ms 门槛读取，不把旧日志误判为新版行为。服务端能核对发送语音与真实出手时刻，无法证明客户端实际听清提醒。
+
+English: `defense_control_clock` and `defense_control_complete` track the native duration of actual uncontested human control, independently of the enemy-occupation failure timer. `enemy_stage_redeploy` records native respawning; later actor samples show final positions. An idle-return event is an order, not arrival. Review uses displayed tactics 0–6 and a 100 ms warning threshold for 1.0.9, retaining legacy interpretation for older logs. Audio delivery is not a client audibility test.

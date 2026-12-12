@@ -8,14 +8,16 @@ float holdSavedCapture,holdElapsed,holdLastFrame,holdPauseStamp,holdRoundStartAt
 bool holdOwnPause,holdFailureLock;
 bool holdSavedInsurgentLock,holdOwnCaptureLock;
 #include "hold_zone.inc"
+#include "hold_native.inc"
 float HoldAdvance(float elapsed,float delta,bool enemies,bool defenders){if(!enemies||defenders)return elapsed;if(delta<0.0)delta=0.0;return elapsed+delta;}
-void HoldInit(){enemyHoldSeconds=CreateConVar("sm_tactical_enemy_hold_seconds","180","Uncontested enemy control needed to lose a defended point",0,true,180.0,true,600.0);}
+void HoldInit(){enemyHoldSeconds=CreateConVar("sm_tactical_enemy_hold_seconds","180","Uncontested enemy control needed to lose a defended point",0,true,180.0,true,600.0);HoldNativeInit();}
 void HoldResume(){
     if(!holdOwnPause)return;
     if(GameRules_GetProp("m_bTimerPaused")&&FloatAbs(GameRules_GetPropFloat("m_flLastPauseTime")-holdPauseStamp)<0.1){float start=GameRules_GetPropFloat("m_flRoundStartTime");if(FloatAbs(start-holdRoundStartAtPause)<0.1)GameRules_SetPropFloat("m_flRoundStartTime",start+GetGameTime()-holdPauseStamp);GameRules_SetProp("m_bTimerPaused",0);}
     holdOwnPause=false;
 }
 void HoldRestore(){
+    HoldNativeReset();
     // During server shutdown the rules proxy may already have been destroyed.
     // Unarmed state owns nothing to resume and must not query gamerules at all.
     if(holdPoint<0){HoldZonesClear();holdOwnPause=false;holdFailureLock=false;holdOwnCaptureLock=false;holdObjRef=INVALID_ENT_REFERENCE;holdElapsed=0.0;holdLastFrame=0.0;return;}
@@ -35,6 +37,14 @@ void HoldShield(int obj){
 void HoldPause(){if(!GameRules_GetProp("m_bTimerPaused")){holdOwnPause=true;holdPauseStamp=GetGameTime();holdRoundStartAtPause=GameRules_GetPropFloat("m_flRoundStartTime");GameRules_SetPropFloat("m_flLastPauseTime",holdPauseStamp);GameRules_SetProp("m_bTimerPaused",1);}}
 void HoldLock(){holdFailureLock=true;HoldPause();}
 public void OnGameFrame(){
+    AiBuddyWarningFrame();
+    HoldUpdate();
+    if(holdRules!=Address_Null&&HoldNativeEnabled()){
+        HoldNativeTick(holdRules);
+        if(holdControlPresent&&holdControlElapsed>=holdControlSeconds)SDKCall(holdFinishCall,holdRules);
+    }
+}
+void HoldUpdate(){
     if(holdFailureLock&&(waitingRetry||recovering)&&GameRules_GetProp("m_iGameState")==4){int locked=EntRefToEntIndex(holdObjRef);if(locked>MaxClients&&IsValidEntity(locked))HoldShield(locked);HoldPause();return;}
     bool enabled=stageOn!=null&&stageOn.BoolValue&&active&&!recovering&&!waitingRetry&&stage>=0&&stage<STAGES&&GameRules_GetProp("m_iGameState")==4&&GameRules_GetProp("m_bCounterAttack")!=0;
     if(!enabled){if(holdPoint>=0)HoldRestore();return;}
@@ -47,9 +57,9 @@ public void OnGameFrame(){
     int enemies=HoldEnemiesInside();holdEnemyPresent=enemies>0;bool human=HoldHumansInside();
     if(human!=holdHumanPresent)LogMessage("HOLD_HUMAN_PRESENCE point=%d inside=%d native_security=%d remaining=%.2f zones=%d",stage,human,GetEntProp(obj,Prop_Send,"m_nSecurityCount",_,stage),enemyHoldSeconds.FloatValue-holdElapsed,holdZoneCount);
     holdHumanPresent=human;holdElapsed=HoldAdvance(holdElapsed,now-holdLastFrame,enemies>0,holdHumanPresent);holdLastFrame=now;
-    // Do not allow a 65/120-second defense clock to award an automatic win
-    // while enemies are in the capture zone. Resume it once the area is clear.
-    if(enemies>0||holdZoneCount==0)HoldPause();
+    // Actual uncontested human presence is required. Empty points and friendly
+    // bots alone do not earn defense time, including the trip back after death.
+    if(!human||enemies>0||!HoldZonesValid())HoldPause();
     else HoldResume();
     if(holdElapsed>=enemyHoldSeconds.FloatValue){LogMessage("DEFENSE_HOLD_EXPIRED point=%d elapsed=%.3f",stage,holdElapsed);HoldLock();FailStage(true);}
 }

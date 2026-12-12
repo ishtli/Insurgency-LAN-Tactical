@@ -24,9 +24,11 @@ public static class TacticalDifficultyTests {
                 Check(!rules.Contains("sv_cheats 1"),"Tier split enabled engine cheats");pairs++;
             }
         }
-        foreach(int invalid in new[]{-1,3,11}){var p=SessionProfile.Create("Invalid",true);p.Difficulty=4;p.TacticalDifficulty=invalid;bool rejected=false;try{p.Validate();}catch(InvalidDataException){rejected=true;}Check(rejected,"Invalid tactical downgrade accepted");}
+        foreach(int invalid in new[]{-1,3,11}){var p=SessionProfile.Create("Invalid",true);p.Difficulty=4;p.TacticalDifficulty=invalid;bool rejected=false;try{p.Validate();}catch(InvalidDataException){rejected=true;}Check(rejected,"Invalid tactical tier accepted");}
         var unsupported=SessionProfile.Create("Native split",true);unsupported.Difficulty=1;unsupported.TacticalDifficulty=3;
         bool nativeRejected=false;try{unsupported.Validate();}catch(InvalidDataException){nativeRejected=true;}Check(nativeRejected,"Non-independent native tactics exposed as a separate option");
-        log.Add("PASS: "+pairs+" supported shooting/tactics pairs survive serialization and emit both server values; legacy schema 14 follows overall; invalid downgrades rejected; enhanced loadout follows tactical tier");
+        var defaults=SessionProfile.CreateMain(true);Check(defaults.Difficulty==3&&defaults.EffectiveTacticalDifficulty==8,"Default must be shooting 3 / displayed tactics 4");
+        for(int level=4;level<=10;level++)Check(AiEnhancements.TacticalName(level).StartsWith((level-4).ToString()),"Tactical display renumbering changed");
+        log.Add("PASS: "+pairs+" independent shooting/tactics pairs survive serialization; legacy internal values retained; tactical display is 0-6; default is shooting 3 / tactics 4");
     }
 }

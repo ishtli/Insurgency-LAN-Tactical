@@ -2,7 +2,7 @@
 // stay independent; this never acquires a target or injects a fire command.
 // Shared perception/teamwork; graded execution, not hidden knowledge.
 // Reaction starts at a confirmed report, not at the beginning of exposure.
-// Shooting alone is remapped: the former level 4 is now level 7.
+// Accuracy alone is remapped: the former level 4 is now level 6.
 // Tactical execution (grenades, post-blast movement, reports) retains its scale.
 float AiBaseTier(int level){if(level<=7)return 0.0;if(level>=10)return 1.0;return float(level-7)/3.0;}
 float AiEliteTier(int level){if(level<=4)return 0.0;if(level>=10)return 1.0;return float(level-4)/6.0;}
@@ -10,7 +10,7 @@ float AiGunSoftness(int level){if(level>=7)return 0.0;if(level<=4)return 1.0;ret
 int AiBuddyTier(int enemy){if(enemy<4)return enemy;if(enemy<=6)return 4;return enemy-2;}
 // Original 0-3 has one native difficulty knob. Independent tactical execution
 // starts at 4; negative/default values follow the overall shooting tier.
-int AiResolveTactics(int overall,int tactical){if(tactical<4||tactical<overall)return overall;return tactical>10?10:tactical;}
+int AiResolveTactics(int overall,int tactical){if(tactical<4)return overall;return tactical>10?10:tactical;}
 // One roll per enemy life/release, reused during planning. Repeated arc checks
 // cannot change the selected type. 0 = none, 1 = frag, 2 = flash.
 int AiEnemyGrenadeKind(bool frag,bool flash,float distance,float roll,int fragWeight,int flashWeight){
@@ -47,10 +47,15 @@ float AiHorizontalBiasScale(float metres,float elite){float soft=1.0-elite;retur
 float AiSettleProgress(float seconds){float progress=(seconds-0.45)/1.15;if(progress<0.0)progress=0.0;if(progress>1.0)progress=1.0;return progress;}
 float AiTrackingBiasScale(float metres,float elite,float seconds){float initial=AiHorizontalBiasScale(metres,elite),settled=0.4+1.0*(1.0-elite);return initial+(settled-initial)*AiSettleProgress(seconds);}
 float AiVerticalBiasScale(float elite,float seconds){return 0.4+(1.0-elite)*(0.6-0.35*AiSettleProgress(seconds));}
-float AiGunReaction(float metres,int level){float tier=AiBaseTier(level);return AiEliteReaction(metres,tier,tier)+0.30*AiGunSoftness(level);}
-float AiGunSightTime(float seconds,int level){float soft=AiGunSoftness(level);float adjusted=(seconds-0.50*soft)/(1.0+1.20*soft);return adjusted>0.0?adjusted:0.0;}
-float AiGunHorizontalError(float metres,int level,float seconds){float soft=AiGunSoftness(level);float late=AiSettleProgress((seconds-3.0)*0.5);return AiTrackingBiasScale(metres,AiBaseTier(level),AiGunSightTime(seconds,level))*(1.0+soft*(1.60-1.25*late));}
-float AiGunVerticalError(int level,float seconds){return AiVerticalBiasScale(AiBaseTier(level),AiGunSightTime(seconds,level))*(1.0+0.80*AiGunSoftness(level));}
+float AiGunReaction(float metres,int level){float tier=AiBaseTier(level),soft=AiGunSoftness(level);if(soft>0.666667)soft=0.666667;return AiEliteReaction(metres,tier,tier)+0.30*soft;}
+// Only accuracy moves up two grades. Reaction, burst cadence, turn speed and
+// tactical behavior keep their existing scales; grade 10 remains unchanged.
+float AiAccuracyTier(int level){return level>=10?1.0:0.0;}
+float AiAccuracySoftness(int level){if(level>=9)return 0.0;if(level<=4)return 1.666667;return float(9-level)/3.0;}
+float AiAccuracyRangeSoftness(int level,float metres){float soft=AiAccuracySoftness(level);if(level<4||level>5)return soft;float range=(metres-10.0)/40.0;if(range<0.0)range=0.0;if(range>1.0)range=1.0;float near=level==4?1.10:1.05;return near+(soft-near)*range;}
+float AiGunSightTime(float seconds,int level){float soft=AiAccuracySoftness(level);float adjusted=(seconds-0.50*soft)/(1.0+1.20*soft);return adjusted>0.0?adjusted:0.0;}
+float AiGunHorizontalError(float metres,int level,float seconds){float soft=AiAccuracyRangeSoftness(level,metres);float adjusted=(seconds-0.50*soft)/(1.0+1.20*soft);if(adjusted<0.0)adjusted=0.0;float late=AiSettleProgress((seconds-3.0)*0.5);return AiTrackingBiasScale(metres,AiAccuracyTier(level),adjusted)*(1.0+soft*(1.60-1.25*late));}
+float AiGunVerticalError(int level,float seconds){return AiVerticalBiasScale(AiAccuracyTier(level),AiGunSightTime(seconds,level))*(1.0+0.80*AiAccuracySoftness(level));}
 float AiGunBurstGap(float metres,int level){float tier=AiBaseTier(level);return AiRangeBurstGap(metres,tier,tier)+0.14*AiGunSoftness(level);}
 float AiThrowErrorUnits(float metres,float elite){return (16.0+metres*4.0)*(1.0-elite)+8.0;}
 float AiRushDelay(float elite){return 0.12+0.73*(1.0-elite);}

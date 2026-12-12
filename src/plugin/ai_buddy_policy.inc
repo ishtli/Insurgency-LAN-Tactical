@@ -7,5 +7,10 @@ float AiBuddySectorOffset(int slot,int count,bool covering){
     return slot==1?-85.0:85.0;
 }
 bool AiBuddyThrowAllowed(bool gunInHands,bool leaderMoving,bool regroup,bool rearGuard,int count){return gunInHands&&!leaderMoving&&!regroup&&(!rearGuard||count<=1);}
-bool AiBuddyWarningReady(float age,bool delivered){return delivered&&age>=0.80;}
+bool AiBuddyWarningReady(float age,bool delivered){return delivered&&age>=0.10;}
+int AiBuddyGrenadeKind(bool frag,bool flash,float distance){
+    if(distance<260.0||distance>1350.0)return 0;
+    if(frag&&distance>=450.0)return 1;
+    return flash?2:0;
+}
 bool AiBuddyShouldBackoff(float stalled,bool cooledDown){return cooledDown&&stalled>=1.15;}

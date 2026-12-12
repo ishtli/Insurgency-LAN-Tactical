@@ -10,8 +10,7 @@ void AiQaSplit(){
     for(int gun=0;gun<=10;gun++){
         aiTier.IntValue=gun;aiTacticalTier.IntValue=-1;AiApply();
         for(int i=0;i<sizeof(names);i++)original[i]=FindConVar(names[i]).FloatValue;
-        for(int tactical=gun;tactical<=10;tactical++){
-            if(tactical<4&&tactical!=gun)continue;
+        for(int tactical=4;tactical<=10;tactical++){
             aiTacticalTier.IntValue=tactical;AiApply();pairs++;
             AiQaCheck(aiTier.IntValue==gun&&AiTacticalDifficulty()==tactical,"independent effective tier pair",failed);
             AiQaCheck(FindConVar("ins_bot_difficulty").IntValue==(gun>3?3:gun),"native shooting tier follows overall",failed);
@@ -24,22 +23,27 @@ void AiQaSplit(){
         }
     }
     aiTier.IntValue=4;aiTacticalTier.IntValue=10;aiTier.IntValue=5;
-    AiQaCheck(AiTacticalDifficulty()==5,"overall change resets tactical override",failed);
+    AiQaCheck(AiTacticalDifficulty()==10,"shooting change preserves tactical override",failed);
     for(int n=0;n<2;n++)if(actors[n]>0&&IsClientInGame(actors[n])){buddySlot[actors[n]]=0;KickClientEx(actors[n],"Split difficulty check complete");}
     aiOn.BoolValue=oldOn;aiTce.BoolValue=oldTce;aiTier.IntValue=oldGun;aiTacticalTier.IntValue=oldTactics;AiApply();
     PrintToServer("AI_QA_SPLIT_RESULT failed=%d pairs=%d gun_cvars=%d",failed,pairs,sizeof(names));
 }
 void AiQaSplitVote(){
+    char path[PLATFORM_MAX_PATH],backup[PLATFORM_MAX_PATH],oldTheater[128];BuildPath(Path_SM,path,sizeof(path),"../../custom/zz_codex_lan/cfg/codex_live_ai.cfg");FormatEx(backup,sizeof(backup),"%s.qa-backup",path);
+    bool hadFile=FileExists(path);if(FileExists(backup)||(hadFile&&!RenameFile(backup,path))){PrintToServer("AI_QA_SPLIT_VOTE_RESULT skipped=1 backup_failed=1");return;}
+    FindConVar("mp_theater_override").GetString(oldTheater,sizeof(oldTheater));int oldSupply=FindConVar("mp_supply_token_bot_base").IntValue;
     int failed,oldGun=aiTier.IntValue,oldTactical=aiTacticalTier.IntValue,oldVote=aiVotedTier,oldVoteTactics=aiVotedTactics;
     bool oldLayer=aiLayer.BoolValue;aiLayer.BoolValue=false;
-    AiVoteDifficulty(4);AiQaCheck(aiTier.IntValue==4&&AiTacticalDifficulty()==4,"overall vote synchronizes tactics",failed);
+    aiTacticalTier.IntValue=8;AiVoteDifficulty(4);AiQaCheck(aiTier.IntValue==4&&AiTacticalDifficulty()==8,"shooting vote preserves tactics",failed);
     AiVoteDifficulty(10,true);AiQaCheck(aiTier.IntValue==4&&AiTacticalDifficulty()==10,"tactical vote leaves shooting unchanged",failed);
-    char path[PLATFORM_MAX_PATH],text[1200],line[256];BuildPath(Path_SM,path,sizeof(path),"../../custom/zz_codex_lan/cfg/codex_live_ai.cfg");File file=OpenFile(path,"r");
+    char text[1200],line[256];File file=OpenFile(path,"r");
     if(file!=null){while(file.ReadLine(line,sizeof(line)))StrCat(text,sizeof(text),line);delete file;}
     AiQaCheck(StrContains(text,"sm_tactical_ai_preset 4")>=0&&StrContains(text,"sm_tactical_ai_tactics 10")>=0,"vote override file persists both tiers",failed);
     aiTier.IntValue=1;AiKeepVote();AiQaCheck(aiTier.IntValue==4&&AiTacticalDifficulty()==10,"configuration reapply retains both voted tiers",failed);
-    AiVoteDifficulty(6);AiQaCheck(aiTier.IntValue==6&&AiTacticalDifficulty()==6,"new overall vote clears old upgrade",failed);
-    AiVoteDifficulty(4,true);AiQaCheck(aiTier.IntValue==6&&AiTacticalDifficulty()==6,"stale tactical downgrade rejected",failed);
+    AiVoteDifficulty(6);AiQaCheck(aiTier.IntValue==6&&AiTacticalDifficulty()==10,"shooting vote keeps independent tactics",failed);
+    AiVoteDifficulty(4,true);AiQaCheck(aiTier.IntValue==6&&AiTacticalDifficulty()==4,"lower independent tactics accepted",failed);
     aiVotedTier=oldVote;aiVotedTactics=oldVoteTactics;aiTier.IntValue=oldGun;aiTacticalTier.IntValue=oldTactical;aiLayer.BoolValue=oldLayer;AiApply();
+    if(FileExists(path))DeleteFile(path);if(hadFile)AiQaCheck(RenameFile(path,backup),"vote override file restored",failed);
+    FindConVar("mp_theater_override").SetString(oldTheater);FindConVar("mp_supply_token_bot_base").IntValue=oldSupply;
     PrintToServer("AI_QA_SPLIT_VOTE_RESULT failed=%d",failed);
 }

@@ -38,10 +38,12 @@ public sealed class TheaterNode {
 }
 
 public static class AiEnhancements {
-    public static readonly string[] Names={"0 · 原版 AB 简单","1 · 原版 AB 普通","2 · 原版 AB 困难","3 · 原版 AB 极难","4 · 完整战术／宽容枪法","5 · 完整战术／轻压枪法","6 · 完整战术／标准枪法","7 · 完整战术／熟练枪法","8 · 完整战术／精准枪法","9 · 完整战术／高压枪法","10 · impossible"};
+    public static readonly string[] Names={"0 · 原版 AB 简单","1 · 原版 AB 普通","2 · 原版 AB 困难","3 · 原版 AB 极难","4 · 宽容枪法","5 · 轻压枪法","6 · 标准枪法","7 · 熟练枪法","8 · 精准枪法","9 · 高压枪法","10 · impossible"};
     public static readonly string[] Ids={"aiperception","br1loadout","tcebehavior"};
     public static bool TheaterEnabled(SessionProfile p){return p.Enabled("armory35")&&(p.Enabled("br1loadout")||(p.Enabled("tcebehavior")&&(p.Toggle("tcebehavior","closeSmg")||p.Toggle("tcebehavior","marksman"))));}
-    public static int[] TacticalChoices(int overall){var choices=new List<int>();if(overall<4)choices.Add(overall);for(int n=Math.Max(4,overall);n<=10;n++)choices.Add(n);return choices.ToArray();}
+    public static readonly string[] TacticalNames={"0 · 新手","1 · 入门","2 · 简单","3 · 正常","4 · 略好","5 · 稍难","6 · 高级配合"};
+    public static int[] TacticalChoices(int overall){return Enumerable.Range(4,7).ToArray();}
+    public static string TacticalName(int internalLevel){return TacticalNames[Math.Max(0,Math.Min(6,internalLevel-4))];}
     public static int BotSupply(SessionProfile p){return p.EffectiveTacticalDifficulty>=4&&p.Enabled("br1loadout")?p.Number("br1loadout","supply"):p.Number("armory35","botSupply");}
     public static string Rules(SessionProfile p){var b=new StringBuilder();if(p.Enabled("armory35"))b.AppendLine("mp_theater_override codex_native");if(p.EffectiveTacticalDifficulty>=4&&TheaterEnabled(p))b.AppendLine("mp_theater_override codex_ai");
         b.AppendLine("mp_supply_token_bot_base "+BotSupply(p));
@@ -110,7 +112,21 @@ public static class AiEnhancements {
     static bool Primary(string name){return name.StartsWith("weapon_",StringComparison.Ordinal)&&!Throwable(name)&&!new[]{"weapon_kabar","weapon_defib","weapon_makarov","weapon_1911","weapon_deagle","weapon_c4_ied","weapon_rpg7"}.Contains(name);}
     // Native loadouts keep only two grenade types. A third type silently replaces
     // the frag slot; keep flash + frag and spend extra slots on their ammunition.
-    static IEnumerable<string> Grenades(string name,int flashes){if(name.Contains("bomber"))yield break;yield return "weapon_m84";yield return "weapon_f1";for(int i=1;i<flashes;i++)yield return "weapon_m84";for(int i=0;i<6;i++)yield return "weapon_f1";}
+    internal static IEnumerable<string> Grenades(string name,int total,string ratio){
+        if(name.Contains("bomber")||total<=0)yield break;
+        string[] parts=ratio.Split(':');int flash=Int32.Parse(parts[0],CultureInfo.InvariantCulture),frag=Int32.Parse(parts[1],CultureInfo.InvariantCulture);
+        // Finite slots round to the nearest attainable mix, retaining both types
+        // when at least two slots are available. Purchase the preferred type first.
+        int flashes=(int)Math.Round(total*(double)flash/(flash+frag),MidpointRounding.AwayFromZero);
+        if(total>=2)flashes=Math.Max(1,Math.Min(total-1,flashes));
+        int frags=total-flashes;
+        for(int n=0;n<total;n++){
+            bool chooseFlash=flash>frag?flashes>0:(frags==0);
+            // After the first preferred item, secure the other inventory slot.
+            if(n==1)chooseFlash=flash<=frag&&flashes>0;
+            if(chooseFlash){flashes--;yield return "weapon_m84";}else{frags--;yield return "weapon_f1";}
+        }
+    }
     static int EquipmentCost(string kind,string name,Dictionary<string,TheaterNode> equipment,int depth=0){
         TheaterNode item;if(depth>16||!equipment.TryGetValue(kind+"/"+name,out item))throw new InvalidDataException("35AB 装备点数定义缺失："+name);
         var cost=item.Child(kind=="weapon_upgrade"?"upgrade_cost":kind=="gear"?"gear_cost":"weapon_cost");int value;
@@ -135,7 +151,7 @@ public static class AiEnhancements {
             var armor=buy.Children.FirstOrDefault(n=>n.Name=="gear"&&n.Value.Contains("armor"));
             if(carrier==null||armor==null)throw new InvalidDataException("35AB security carrier or armor missing: "+slot.Value);
             var ordered=new List<TheaterNode>{carrier.Copy()};
-            foreach(string grenade in new[]{"weapon_m84","weapon_m67","weapon_m84","weapon_m67"})ordered.Add(new TheaterNode("weapon",grenade));
+            foreach(string grenade in new[]{"weapon_m67","weapon_m84","weapon_m67","weapon_m67"})ordered.Add(new TheaterNode("weapon",grenade));
             ordered.Add(armor.Copy());
             foreach(var item in buy.Children)if(item!=carrier&&item!=armor&&!(item.Name=="weapon"&&(Throwable(item.Value)||item.Value=="weapon_defib"||item.Value=="weapon_healthkit")))ordered.Add(item.Copy());
             buy.Children=BudgetOrder(ordered,p.Number("armory35","supply"),equipment);allowed.Children.RemoveAll(n=>n.Name=="weapon"&&(n.Value=="weapon_defib"||n.Value=="weapon_m18_impact"||n.Value=="weapon_healthkit"));
@@ -157,7 +173,7 @@ public static class AiEnhancements {
                 if(gun==null){var item=buy.Children.FirstOrDefault(x=>x.Name=="weapon"&&Primary(x.Value));if(item!=null)gun=item.Value;}
                 if(gun!=null)items.Add(new TheaterNode("weapon",gun));
                 // Prioritize finite native grenade supply before optional upgrades.
-                foreach(string grenade in Grenades(old,p.Number("br1loadout","flashes")).Take(p.Number("br1loadout","grenades")))items.Add(new TheaterNode("weapon",grenade));
+                foreach(string grenade in Grenades(old,p.Number("br1loadout","grenades"),p.Value("br1loadout","grenadeMix")))items.Add(new TheaterNode("weapon",grenade));
                 if(p.Toggle("br1loadout","quickReload")&&gun!=null)items.Add(new TheaterNode("weapon_upgrade","perk_quick_reload"));
                 if(p.Toggle("br1loadout","sling")&&gun!=null)items.Add(new TheaterNode("weapon_upgrade","perk_tactical_sling"));
                 items.Add(new TheaterNode("weapon","weapon_kabar"));

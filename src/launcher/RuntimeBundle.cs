@@ -9,7 +9,7 @@ public sealed class RuntimeDependencyException : IOException {
 }
 
 internal static class RuntimeBundle {
-    internal static readonly string[] RequiredKeys={"ForceRespawn","Tactical_MyNextBotPointer","Tactical_GetLocomotion","Tactical_AddMovementRequest","Tactical_ClearMovementRequests","Tactical_ResetIdleStatus","Tactical_BumpWeapon","Tactical_WeaponSlot","Tactical_SetCurrentStance","Tactical_ResetStance"};
+    internal static readonly string[] RequiredKeys={"ForceRespawn","Tactical_MyNextBotPointer","Tactical_GetLocomotion","Tactical_AddMovementRequest","Tactical_ClearMovementRequests","Tactical_ResetIdleStatus","Tactical_BumpWeapon","Tactical_WeaponSlot","Tactical_SetCurrentStance","Tactical_ResetStance","Tactical_CheckpointThink","Tactical_CounterWaveFinished","Tactical_CounterEndTime"};
     internal static string DataPath(string bundleRoot){return Path.Combine(Path.GetFullPath(bundleRoot),@"server-plugins\gamedata\insurgency.games.txt");}
     internal static string GamedataIssue(string bundleRoot){
         try{

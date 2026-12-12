@@ -28,10 +28,11 @@ bool HoldBodyInZone(int client,int zone){
     test[2]=origin[2]+(mins[2]+maxs[2])*0.5;if(TR_GetPointContentsEnt(zone,test)!=0)return true;
     test[2]=origin[2]+maxs[2]-2.0;return TR_GetPointContentsEnt(zone,test)!=0;
 }
+bool HoldZonesValid(){for(int i=0;i<holdZoneCount;i++){int zone=EntRefToEntIndex(holdZoneRefs[i]);if(zone>MaxClients&&IsValidEntity(zone))return true;}return false;}
 bool HoldHumansInside(){
     // Fail paused on an unidentifiable zone instead of inflicting a false loss.
     if(holdZoneCount==0)return true;
-    bool valid=false;for(int i=0;i<holdZoneCount;i++){int zone=EntRefToEntIndex(holdZoneRefs[i]);if(zone>MaxClients&&IsValidEntity(zone))valid=true;}if(!valid)return true;
+    if(!HoldZonesValid())return true;
     for(int client=1;client<=MaxClients;client++)if(Human(client)&&IsPlayerAlive(client))for(int i=0;i<holdZoneCount;i++){int zone=EntRefToEntIndex(holdZoneRefs[i]);if(zone>MaxClients&&IsValidEntity(zone)&&HoldBodyInZone(client,zone))return true;}
     return false;
 }

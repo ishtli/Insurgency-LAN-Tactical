@@ -8,6 +8,7 @@ public static class ScopedPresetTests {
     private static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
     private static void Reject(Action action,string message){try{action();}catch(InvalidDataException){return;}throw new Exception(message);}
     public static void Run(string target,List<string> log){
+        foreach(string mix in new[]{"1:1","3:4","4:3","1:2","2:1","1:3","3:1"})foreach(int total in new[]{1,2,3,4,5,6}){var gear=AiEnhancements.Grenades("template_coop_rifleman",total,mix).ToArray();string[] parts=mix.Split(':');int flash=Int32.Parse(parts[0]),frag=Int32.Parse(parts[1]);int wanted=(int)Math.Round(total*(double)flash/(flash+frag),MidpointRounding.AwayFromZero);if(total>=2)wanted=Math.Max(1,Math.Min(total-1,wanted));Check(gear.Length==total&&gear.Count(n=>n=="weapon_m84")==wanted,"Loadout weights do not match the normalized selection ratio");Check(total<2||gear.Take(2).Distinct().Count()==2,"Loadout order starves the second grenade type");}Check(!AiEnhancements.Grenades("template_coop_bomber",4,"1:2").Any(),"Bomber received normal grenades");
         var p=SessionProfile.CreateMain(true);p.Module("armory35").Options["supply"]="40";p.Module("br1loadout").Options["bulletDamage"]="65";p.Module("br1loadout").Options["grenadeDamage"]="25";p.Module("br1loadout").Options["grenadeMix"]="1:2";p.Module("stage").Options["respawnDelay"]="9";p.Module("hud").Enabled=false;
         var gameplay=GameplayPreset.Capture(p,"Custom gameplay");string gameplayText=GameplayPresetStore.Encode(gameplay),gameplayBefore=gameplayText;
         var opening=SessionProfile.CreateMain(true);opening.Name="Opening only";opening.Map="ministry_coop";opening.Enemies=35;opening.Difficulty=6;opening.TacticalDifficulty=10;opening.Module("stage").Options["lives"]="2";opening.Module("replay").Enabled=false;
@@ -16,7 +17,7 @@ public static class ScopedPresetTests {
         Check(!homeText.Contains("Modules")&&!homeText.Contains("bulletDamage")&&!homeText.Contains("respawnDelay")&&!gameplayText.Contains("TacticalDifficulty")&&!gameplayText.Contains("carryFixed"),"Preset files contain the other page's data");
         string openingBefore=OpeningPresetStore.Encode(OpeningPreset.Capture(p));GameplayPresetStore.Default().Apply(p);
         Check(OpeningPresetStore.Encode(OpeningPreset.Capture(p))==openingBefore,"Gameplay load overwrote opening choices/log toggle");
-        Check(p.Number("br1loadout","bulletDamage")==100&&p.Number("br1loadout","grenadeDamage")==50&&p.Value("br1loadout","grenadeMix")=="3:4","Default combat values are incorrect");
+        Check(p.Number("br1loadout","bulletDamage")==100&&p.Number("br1loadout","grenadeDamage")==50&&p.Value("br1loadout","grenadeMix")=="1:2","Default combat values are incorrect");
         Check(p.Number("armory35","supply")==25&&p.Number("br1loadout","supply")==32,"Default supply changed");
         GameplayPresetStore.Decode(gameplayText).Apply(p);PlayerOptions.Normalize(p);
         Check(p.Number("armory35","supply")==40&&p.Number("br1loadout","bulletDamage")==65,"Normalization discarded player combat settings");
@@ -32,7 +33,7 @@ public static class ScopedPresetTests {
             form.ShowInTaskbar=false;form.Opacity=0;form.Show();Application.DoEvents();
             var bullet=(NumericUpDown)form.Controls.Find("br1loadout_bulletDamage",true).Single();var frag=(NumericUpDown)form.Controls.Find("br1loadout_grenadeDamage",true).Single();
             Check(!bullet.Enabled&&!frag.Enabled&&bullet.Value==100&&frag.Value==50&&bullet.Maximum==100&&frag.Maximum==100,"Default not locked or percentage UI bounds incorrect");
-            var mix=(ComboBox)form.Controls.Find("br1loadout_grenadeMix",true).Single();Check(mix.Items.Count==5&&mix.SelectedIndex==1,"Grenade mix choices/default order incorrect");
+            var mix=(ComboBox)form.Controls.Find("br1loadout_grenadeMix",true).Single();Check(mix.Items.Count==7&&mix.SelectedIndex==3,"Grenade mix choices/default order incorrect");
             var tabs=form.Controls.OfType<TabControl>().Single();tabs.SelectedIndex=1;
             form.Render(Path.Combine(target,"gameplay-default.png"),1);
             typeof(LanForm).GetMethod("NewGameplay",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).Invoke(form,null);
@@ -40,6 +41,6 @@ public static class ScopedPresetTests {
             Check(form.Snapshot().Number("br1loadout","bulletDamage")==0&&form.Snapshot().Number("br1loadout","grenadeDamage")==75,"Typed percentages not stored");
             form.Render(Path.Combine(target,"gameplay-custom.png"),1);
         }
-        log.Add("PASS: opening/gameplay files are disjoint, including legacy imports; immutable Default; 0-100 integer damage input; five normalized flash/frag presets; custom supply survives normalization and generates runtime cvars");
+        log.Add("PASS: opening/gameplay files are disjoint, including legacy imports; immutable Default; 0-100 integer damage input; seven normalized flash/frag presets; custom supply survives normalization and generates runtime cvars");
     }
 }
